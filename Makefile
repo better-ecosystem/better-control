@@ -16,8 +16,10 @@ install:
 	# Create installation directories
 	mkdir -p $(INSTALL_DIR)
 	mkdir -p $(BIN_DIR)
-	# Copy all project files to installation directory
-	cp -r src/* $(INSTALL_DIR)/
+	# Copy the application package and compatibility entry point
+	cp -r src/better_control $(INSTALL_DIR)/
+	cp src/better_control.py $(INSTALL_DIR)/better_control.py
+	find $(INSTALL_DIR) -type d -name __pycache__ -prune -exec rm -rf {} +
 
 	# Create and install the better-control executable script
 	@echo "#!/usr/bin/env sh" > better-control
@@ -37,7 +39,7 @@ install:
 	# Install desktop file
 	mkdir -p $(DESTDIR)$(PREFIX)/share/applications
 	sed 's|Exec=/usr/bin/control|Exec=/usr/bin/better-control|' \
-		src/control.desktop > $(DESTDIR)$(PREFIX)/share/applications/better-control.desktop
+		src/better_control/data/control.desktop > $(DESTDIR)$(PREFIX)/share/applications/better-control.desktop
 
 	@echo "Installation complete!"
 

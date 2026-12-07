@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "better-control"
+version = "6.12.2"
+description = "A sleek GTK-themed control panel for Linux"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-only" }
+authors = [
+    { name = "Better Control contributors" },
+]
+dependencies = []
+classifiers = [
+    "Environment :: X11 Applications :: GTK",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Desktop Environment",
+]
+
+[project.urls]
+Homepage = "https://github.com/better-ecosystem/better-control"
+Issues = "https://github.com/better-ecosystem/better-control/issues"
+
+[project.scripts]
+better-control = "better_control.app:initialize_and_start"
+control = "better_control.app:initialize_and_start"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/better_control"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/better_control",
+    "src/better_control.py",
+    "src/better_control/data/control.desktop",
+    "betterctl.sh",
+    "Makefile",
+    "README.md",
+    "LICENSE",
+]
+
+[tool.uv]
+package = true
