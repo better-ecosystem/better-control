@@ -1,103 +1,118 @@
-#!/usr/bin/env python3
+"""Persistent application settings."""
 
+from __future__ import annotations
+
+import copy
 import json
 import os
+import tempfile
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from better_control.config.paths import config_dir, ensure_directory
 from better_control.core.logger import LogLevel, Logger
 
-CONFIG_DIR = os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
-CONFIG_PATH = os.path.join(CONFIG_DIR, "better-control")
-SETTINGS_FILE = os.path.join(CONFIG_PATH, "settings.json")
+SETTINGS_FILE = config_dir() / "settings.json"
 
-def ensure_config_dir(logging: Logger) -> None:
-    """Ensure the config directory exists
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "visibility": {},
+    "positions": {},
+    "usbguard_hidden_devices": [],
+    "language": "en",
+    "vertical_tabs": False,
+    "vertical_tabs_icon_only": False,
+    "tab_order": [
+        "Volume",
+        "Wi-Fi",
+        "Bluetooth",
+        "Battery",
+        "Display",
+        "Power",
+        "Autostart",
+        "USBGuard",
+    ],
+}
 
-    Args:
-        logging (Logger): Logger instance
-    """
+_lock = threading.RLock()
+
+
+def ensure_config_dir(logger: Logger) -> Path:
+    directory = config_dir()
     try:
-        logging.log(LogLevel.Info, f"Ensuring config directory exists at {CONFIG_PATH}")
-        os.makedirs(CONFIG_PATH, exist_ok=True)
-        logging.log(LogLevel.Info, "Config directory check complete")
-    except Exception as e:
-        logging.log(LogLevel.Error, f"Error creating config directory: {e}")
+        ensure_directory(directory)
+    except OSError as error:
+        logger.log(LogLevel.Error, f"Could not create config directory: {error}")
+    return directory
 
-def load_settings(logging: Logger) -> dict:
-    """Load settings from the settings file with validation"""
-    ensure_config_dir(logging)
-    default_settings = {
-        "visibility": {},
-        "positions": {},
-        "usbguard_hidden_devices": [],
-        "language": "en",
-        "vertical_tabs": False,
-        "vertical_tabs_icon_only": False
-    }
 
-    if not os.path.exists(SETTINGS_FILE):
-        logging.log(LogLevel.Info, "Using default settings (file not found)")
-        return default_settings
+def _merge_defaults(settings: dict[str, Any]) -> dict[str, Any]:
+    merged = copy.deepcopy(DEFAULT_SETTINGS)
+    for key, value in settings.items():
+        if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
+            merged[key].update(value)
+        else:
+            merged[key] = value
+    return merged
 
+
+def _backup_corrupt_file(path: Path, logger: Logger) -> None:
+    backup = path.with_name(f"{path.name}.corrupt-{datetime.now():%Y%m%d-%H%M%S}")
     try:
-        with open(SETTINGS_FILE, 'r') as f:
-            content = f.read().strip()
-            if not content.startswith('{'):
-                content = '{' + content  # Fix malformed JSON
-            settings = json.loads(content)
-            logging.log(LogLevel.Info, f"Loaded settings from {SETTINGS_FILE}")
-
-        if not isinstance(settings, dict):
-            logging.log(LogLevel.Warn, "Invalid settings format - using defaults")
-            return default_settings
-
-        for key in default_settings:
-            if key not in settings:
-                settings[key] = default_settings[key]
-                logging.log(LogLevel.Info, f"Added missing setting: {key}")
-
-        return settings
-
-    except Exception as e:
-        logging.log(LogLevel.Error, f"Error loading settings: {e}")
-        return default_settings
-
-def save_settings(settings: dict, logging: Logger) -> bool:
-    """Save settings to the settings file with atomic write and validation"""
-    try:
-        ensure_config_dir(logging)
-
-        if not isinstance(settings, dict):
-            logging.log(LogLevel.Error, "Invalid settings - not a dictionary")
-            return False
-
-        default_settings = {
-            "visibility": {},
-            "positions": {},
-            "usbguard_hidden_devices": [],
-            "language": "en",
-            "vertical_tabs": False,
-            "vertical_tabs_icon_only": False
-        }
-        for key in default_settings:
-            if key not in settings:
-                settings[key] = default_settings[key]
-
-        temp_path = SETTINGS_FILE + '.tmp'
-        with open(temp_path, 'w') as f:
-            json.dump(settings, f, indent=4)
+        path.replace(backup)
+        logger.log(LogLevel.Warn, f"Backed up malformed settings to {backup}")
+    except OSError as error:
+        logger.log(LogLevel.Warn, f"Could not back up malformed settings: {error}")
 
 
-        with open(temp_path, 'r') as f:
-            json.load(f)
-
-        os.replace(temp_path, SETTINGS_FILE)
-        logging.log(LogLevel.Info, f"Settings saved successfully to {SETTINGS_FILE}")
-        return True
-
-    except Exception as e:
-        logging.log(LogLevel.Error, f"Error saving settings: {e}")
+def load_settings(logger: Logger) -> dict[str, Any]:
+    with _lock:
+        ensure_config_dir(logger)
+        if not SETTINGS_FILE.exists():
+            return copy.deepcopy(DEFAULT_SETTINGS)
         try:
-            if 'temp_path' in locals() and os.path.exists(temp_path):
-                os.unlink(temp_path)
-        except:
-            pass
+            with SETTINGS_FILE.open(encoding="utf-8") as handle:
+                settings = json.load(handle)
+            if not isinstance(settings, dict):
+                raise ValueError("settings root is not an object")
+            logger.log(LogLevel.Info, f"Loaded settings from {SETTINGS_FILE}")
+            return _merge_defaults(settings)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            logger.log(LogLevel.Error, f"Could not load settings: {error}")
+            _backup_corrupt_file(SETTINGS_FILE, logger)
+            return copy.deepcopy(DEFAULT_SETTINGS)
+
+
+def save_settings(settings: dict[str, Any], logger: Logger) -> bool:
+    if not isinstance(settings, dict):
+        logger.log(LogLevel.Error, "Settings must be a dictionary")
         return False
+
+    with _lock:
+        ensure_config_dir(logger)
+        directory = SETTINGS_FILE.parent
+        temp_path: Path | None = None
+        try:
+            merged = _merge_defaults(settings)
+            file_descriptor, raw_path = tempfile.mkstemp(
+                prefix=".settings-", suffix=".json", dir=directory
+            )
+            temp_path = Path(raw_path)
+            with os.fdopen(file_descriptor, "w", encoding="utf-8") as handle:
+                json.dump(merged, handle, indent=4)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp_path, SETTINGS_FILE)
+            temp_path = None
+            logger.log(LogLevel.Info, f"Saved settings to {SETTINGS_FILE}")
+            return True
+        except (OSError, TypeError, ValueError) as error:
+            logger.log(LogLevel.Error, f"Could not save settings: {error}")
+            return False
+        finally:
+            if temp_path is not None:
+                try:
+                    temp_path.unlink()
+                except OSError:
+                    pass

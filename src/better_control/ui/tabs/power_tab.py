@@ -225,8 +225,8 @@ class PowerTab(Gtk.Box):
             self.grab_focus()
 
             # Check if we're in minimal mode
-            if hasattr(toplevel, 'arg_parser') and hasattr(toplevel.arg_parser, 'find_arg'):
-                self.minimal_mode = toplevel.arg_parser.find_arg(("-m", "--minimal"))
+            if hasattr(toplevel, "options"):
+                self.minimal_mode = toplevel.options.minimal
                 if self.minimal_mode:
                     self.is_visible = True
                     self.logging.log(LogLevel.Info, "Power tab in minimal mode, keybindings always active")

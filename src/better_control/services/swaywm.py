@@ -3,6 +3,8 @@
 from pathlib import Path
 import subprocess
 
+from better_control.core.logger import LogLevel
+
 CONFIG_FILES = [
     Path.home() / ".config/sway/config",
     Path.home() / ".config/sway/autostart"
@@ -67,3 +69,22 @@ def toggle_sway_startup(command):
         f.writelines(lines)
     
     subprocess.run(["swaymsg", "reload"], check=True)
+
+def set_better_control_floating_rule(logger=None):
+    """Ask Sway to float the Better Control window."""
+    try:
+        subprocess.run(
+            [
+                "swaymsg",
+                "for_window",
+                '[app_id="^(better-control|better_control\\.py)$"]',
+                "floating",
+                "enable",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as error:
+        if logger is not None:
+            logger.log(LogLevel.Warn, f"Could not set Sway window rule: {error}")

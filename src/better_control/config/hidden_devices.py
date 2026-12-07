@@ -1,111 +1,93 @@
+"""Persistence for hidden and permanently allowed USB devices."""
+
+from __future__ import annotations
+
 import json
 import os
 import tempfile
+from pathlib import Path
 
-CONFIG_DIR = os.path.join(
-    os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
-    "better-control"
-)
+from better_control.config.paths import config_dir, ensure_directory
+from better_control.core.logger import LogLevel, Logger
 
-HIDDEN_DEVICES_FILE = os.path.join(CONFIG_DIR, "hidden_devices.json")
-PERMANENT_DEVICES_FILE = os.path.join(CONFIG_DIR, "permanent_devices.json")
+HIDDEN_DEVICES_FILE = config_dir() / "hidden_devices.json"
+PERMANENT_DEVICES_FILE = config_dir() / "permanent_devices.json"
+
 
 class DeviceStorage:
-    """Base class for device storage"""
-    def __init__(self, storage_file, logging):
+    def __init__(self, storage_file: Path, logger: Logger) -> None:
         self.storage_file = storage_file
-        self.logging = logging
-        self.devices = set()
+        self.logger = logger
+        self.devices: set[str] = set()
         self._ensure_config_dir()
         self.load()
 
-    def _ensure_config_dir(self):
-        """Ensure config directory exists"""
+    def _ensure_config_dir(self) -> None:
         try:
-            os.makedirs(CONFIG_DIR, exist_ok=True)
-        except Exception as e:
-            self.logging.log_error(f"Error creating config dir: {e}")
+            ensure_directory(self.storage_file.parent)
+        except OSError as error:
+            self.logger.log(LogLevel.Error, f"Could not create config directory: {error}")
 
     def load(self) -> bool:
-        """Load devices from file"""
         try:
-            if os.path.exists(self.storage_file):
-                with open(self.storage_file, 'r') as f:
-                    data = json.load(f)
-                    if isinstance(data, list):
-                        self.devices = set(data)
-                        return True
+            if not self.storage_file.exists():
+                return False
+            with self.storage_file.open(encoding="utf-8") as handle:
+                data = json.load(handle)
+            if isinstance(data, list):
+                self.devices = {str(item) for item in data}
+                return True
+            self.logger.log(LogLevel.Warn, f"Invalid device file: {self.storage_file}")
             return False
-        except Exception as e:
-            self.logging.log_error(f"Error loading devices: {e}")
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            self.logger.log(LogLevel.Error, f"Could not load devices: {error}")
             return False
 
     def save(self) -> bool:
-        """Save devices to file atomically"""
+        temp_path: Path | None = None
         try:
-            temp_path = tempfile.mktemp(dir=CONFIG_DIR)
-            with open(temp_path, 'w') as f:
-                json.dump(list(self.devices), f)
-
-            # Verify the file is valid
-            with open(temp_path, 'r') as f:
-                json.load(f)
-
-            # Atomic replace
+            ensure_directory(self.storage_file.parent)
+            file_descriptor, raw_path = tempfile.mkstemp(
+                prefix=".devices-", dir=self.storage_file.parent
+            )
+            temp_path = Path(raw_path)
+            with os.fdopen(file_descriptor, "w", encoding="utf-8") as handle:
+                json.dump(sorted(self.devices), handle)
+                handle.flush()
+                os.fsync(handle.fileno())
             os.replace(temp_path, self.storage_file)
+            temp_path = None
             return True
-        except Exception as e:
-            self.logging.log_error(f"Error saving devices: {e}")
-            try:
-                if os.path.exists(temp_path):
-                    os.unlink(temp_path)
-            except:
-                pass
+        except (OSError, ValueError, TypeError) as error:
+            self.logger.log(LogLevel.Error, f"Could not save devices: {error}")
             return False
+        finally:
+            if temp_path is not None:
+                try:
+                    temp_path.unlink()
+                except OSError:
+                    pass
 
     def add(self, device_id: str) -> bool:
-        """Add a device"""
         self.devices.add(device_id)
         return self.save()
 
     def remove(self, device_id: str) -> bool:
-        """Remove a device"""
         self.devices.discard(device_id)
         return self.save()
 
     def contains(self, device_id: str) -> bool:
-        """Check if device exists"""
         return device_id in self.devices
 
     def __iter__(self):
-        """Allow iteration over device IDs"""
         return iter(self.devices)
+
 
 class HiddenDevices(DeviceStorage):
-    """Class for managing hidden USB devices"""
-    def __init__(self, logging):
-        super().__init__(HIDDEN_DEVICES_FILE, logging)
+    def __init__(self, logger: Logger) -> None:
+        super().__init__(HIDDEN_DEVICES_FILE, logger)
+
 
 class PermanentDevices(DeviceStorage):
-    """Class for managing permanently allowed USB devices"""
-    def __init__(self, logging):
-        super().__init__(PERMANENT_DEVICES_FILE, logging)
-
-
-    def add(self, device_id: str) -> bool:
-        """Add a device to hidden set"""
-        self.devices.add(device_id)
-        return self.save()
-
-    def remove(self, device_id: str) -> bool:
-        """Remove a device from hidden set"""
-        self.devices.discard(device_id)
-        return self.save()
-
-    def contains(self, device_id: str) -> bool:
-        """Check if device is hidden"""
-        return device_id in self.devices
-
-    def __iter__(self):
-        """Allow iteration over hidden device IDs"""
-        return iter(self.devices)
+    def __init__(self, logger: Logger) -> None:
+        super().__init__(PERMANENT_DEVICES_FILE, logger)

@@ -1,56 +1,18 @@
-"""
-Adding new languages for better user preferences
+"""UI translations.
 
-To add a new language, create a new class that inherits from the Translation base class
-and update the get_translations function to include the new language.
-The class should contain all the translations for the new language.
-
-Usage in tab files:
-    from better_control.core.translations import Translation
-
-    class SomeTab(Gtk.Box):
-        def __init__(self, logging: Logger, txt: Translation):
-            # Use txt for translations
+Add a language by subclassing :class:`English`, calling ``super().__init__()``,
+and overriding the strings that should be translated. Keys that are not
+overridden fall back to English automatically.
 """
 
 import os
-from logging import Logger
-from typing import Protocol, Optional
+from typing import Optional
 
-from better_control.core.logger import LogLevel
-
-
-class Translation(Protocol):
-    """Base protocol for all translations in the application.
-
-    This provides type hints without needing to import all language classes.
-    All language classes should implement these properties and methods.
-    """
-    # Common properties that all translations must have
-    msg_desc: str
-    msg_app_url: str
-    msg_usage: str
-
-    # Tab names
-    msg_tab_volume: str
-    msg_tab_wifi: str
-    msg_tab_bluetooth: str
-    msg_tab_battery: str
-    msg_tab_display: str
-    msg_tab_power: str
-    msg_tab_autostart: str
-    msg_tab_usbguard: str
-
-    # Common UI elements
-    loading: str
-    loading_tabs: str
-    close: str
-    enable: str
-    disable: str
+from better_control.core.logger import LogLevel, Logger
 
 
 class English:
-    """English language translation for the application"""
+    """English language translation, also the fallback for every language."""
 
     def __init__(self):
         # app description
@@ -256,12 +218,18 @@ class English:
         self.settings_language = "Language"
         self.settings_language_changed_restart = "Please restart the application for the language change to take effect."
         self.settings_language_changed = "Language changed"
+        self.settings_vertical_tabs_label = "Enable Vertical Tabs"
+        self.settings_vertical_tabs_icon_only_label = "Show only icons in vertical tabs"
 
 
-class Russian:
+class Russian(English):
     """Русский перевод утилиты"""
 
     def __init__(self):
+        super().__init__()
+        self.bluetooth_forget_failed = 'Не удалось разорвать сопряжение'
+        self.forget = 'Разорвать сопряжение'
+        self.forget_in_progress = 'Идёт разрыв сопряжения...'
         # app description
         self.msg_desc = "Красивая панель управления для Linux на тулките GTK"
 
@@ -467,10 +435,14 @@ class Russian:
         self.settings_language_changed = "Язык изменён"
 
 
-class German:
+class German(English):
     """German language translation for the application"""
 
     def __init__(self):
+        super().__init__()
+        self.bluetooth_forget_failed = 'Gerät konnte nicht entfernt werden'
+        self.forget = 'Gerät entfernen'
+        self.forget_in_progress = 'Gerät wird entfernt...'
         # app description
         self.msg_desc = "Ein elegantes Bedienfeld für Linux mit GTK-Theming."
 
@@ -671,10 +643,14 @@ class German:
         self.settings_language_changed = "Sprache geändert"
 
 
-class Italian:
+class Italian(English):
     """Italian language translation for the application"""
 
     def __init__(self):
+        super().__init__()
+        self.bluetooth_forget_failed = 'Impossibile dimenticare il dispositivo'
+        self.forget = 'Dimentica'
+        self.forget_in_progress = 'Dimenticando...'
         # app description
         self.msg_desc = "Un pannello di controllo elegante e basato su GTK per Linux."
 
@@ -875,10 +851,30 @@ class Italian:
         self.settings_language_changed = "Lingua cambiata"
 
 
-class Spanish:
+class Spanish(English):
     """Spanish language translation for the application"""
 
     def __init__(self):
+        super().__init__()
+        self.allowed = 'Permitido'
+        self.blocked = 'Bloqueado'
+        self.rejected = 'Rechazado'
+        self.permission_allowed = 'Permiso USB concedido'
+        self.permission_blocked = 'Permiso USB bloqueado'
+        self.usb_connected = '{device} conectado.'
+        self.usb_disconnected = '{device} desconectado.'
+        self.permanent_allow = 'Permitir permanentemente'
+        self.permanent_allow_tooltip = 'Permitir permanentemente este dispositivo (agregar a la política)'
+        self.display_rotation = 'Rotación'
+        self.display_rotation_help = 'Ajusta la orientación de la pantalla'
+        self.display_simple_rotation = 'Rotación simple'
+        self.display_specific_orientation = 'Orientación específica'
+        self.display_rotate_cw = 'Girar a la derecha'
+        self.display_rotate_ccw = 'Girar a la izquierda'
+        self.display_flip_controls = 'Controles de volteo'
+        self.bluetooth_forget_failed = 'No se pudo olvidar el dispositivo'
+        self.forget = 'Olvidar'
+        self.forget_in_progress = 'Olvidando...'
         # app description
         self.msg_desc = "Un elegante panel de control con tema GTK para Linux."
         self.msg_app_url = "https://github.com/quantumvoid0/better-control"
@@ -1060,10 +1056,30 @@ class Spanish:
         self.settings_language_changed = "Idioma cambiado"
 
 
-class Portuguese:
+class Portuguese(English):
     """Portuguese language translation for the application"""
 
     def __init__(self):
+        super().__init__()
+        self.allowed = 'Permitido'
+        self.blocked = 'Bloqueado'
+        self.rejected = 'Rejeitado'
+        self.permission_allowed = 'Permissão USB concedida'
+        self.permission_blocked = 'Permissão USB bloqueada'
+        self.usb_connected = '{device} conectado.'
+        self.usb_disconnected = '{device} desconectado.'
+        self.permanent_allow = 'Permitir permanentemente'
+        self.permanent_allow_tooltip = 'Permitir permanentemente este dispositivo (adicionar à política)'
+        self.display_rotation = 'Rotação'
+        self.display_rotation_help = 'Ajusta a orientação da tela'
+        self.display_simple_rotation = 'Rotação simples'
+        self.display_specific_orientation = 'Orientação específica'
+        self.display_rotate_cw = 'Girar para a direita'
+        self.display_rotate_ccw = 'Girar para a esquerda'
+        self.display_flip_controls = 'Controles de inversão'
+        self.bluetooth_forget_failed = 'Falha ao esquecer o dispositivo'
+        self.forget = 'Esquecer'
+        self.forget_in_progress = 'Esquecendo...'
         # app description
         self.msg_desc = "Um elegante painel de controle com tema GTK para Linux."
         self.msg_app_url = "https://github.com/quantumvoid0/better-control"
@@ -1245,10 +1261,30 @@ class Portuguese:
         self.settings_language_changed = "Idioma alterado"
 
 
-class French:
+class French(English):
     """French language translation for the application"""
 
     def __init__(self):
+        super().__init__()
+        self.allowed = 'Autorisé'
+        self.blocked = 'Bloqué'
+        self.rejected = 'Rejeté'
+        self.permission_allowed = 'Autorisation USB accordée'
+        self.permission_blocked = 'Autorisation USB bloquée'
+        self.usb_connected = '{device} connecté.'
+        self.usb_disconnected = '{device} déconnecté.'
+        self.permanent_allow = 'Autoriser définitivement'
+        self.permanent_allow_tooltip = 'Autoriser définitivement cet appareil (ajouter à la politique)'
+        self.display_rotation = 'Rotation'
+        self.display_rotation_help = "Ajuste l'orientation de l'écran"
+        self.display_simple_rotation = 'Rotation simple'
+        self.display_specific_orientation = 'Orientation spécifique'
+        self.display_rotate_cw = 'Pivoter à droite'
+        self.display_rotate_ccw = 'Pivoter à gauche'
+        self.display_flip_controls = 'Contrôles de retournement'
+        self.bluetooth_forget_failed = "Impossible d'oublier l'appareil"
+        self.forget = 'Oublier'
+        self.forget_in_progress = 'Oubli en cours...'
         # app description
         self.msg_desc = "Un panneau de contrôle élégant avec thème GTK pour Linux."
         self.msg_app_url = "https://github.com/quantumvoid0/better-control"
@@ -1430,10 +1466,30 @@ class French:
         self.settings_language_changed = "Langue modifiée"
 
 
-class Indonesian:
+class Indonesian(English):
     """Indonesian language translation for the application"""
 
     def __init__(self):
+        super().__init__()
+        self.allowed = 'Diizinkan'
+        self.blocked = 'Diblokir'
+        self.rejected = 'Ditolak'
+        self.permission_allowed = 'Izin USB diberikan'
+        self.permission_blocked = 'Izin USB diblokir'
+        self.usb_connected = '{device} terhubung.'
+        self.usb_disconnected = '{device} terputus.'
+        self.permanent_allow = 'Izinkan permanen'
+        self.permanent_allow_tooltip = 'Izinkan perangkat ini secara permanen (tambahkan ke kebijakan)'
+        self.display_rotation = 'Rotasi'
+        self.display_rotation_help = 'Sesuaikan orientasi layar'
+        self.display_simple_rotation = 'Rotasi sederhana'
+        self.display_specific_orientation = 'Orientasi tertentu'
+        self.display_rotate_cw = 'Putar ke kanan'
+        self.display_rotate_ccw = 'Putar ke kiri'
+        self.display_flip_controls = 'Kontrol pembalikan'
+        self.bluetooth_forget_failed = 'Gagal melupakan perangkat'
+        self.forget = 'Lupakan'
+        self.forget_in_progress = 'Melupakan...'
         # app description
         self.msg_desc = "Panel kontrol GTK yang unik untuk Linux"
         self.msg_app_url = "https://github.com/quantumvoid0/better-control"
@@ -1615,10 +1671,14 @@ class Indonesian:
         self.settings_language_changed = "Bahasa telah diubah"
 
 
-class Turkish:
+class Turkish(English):
     """Uygulama için Türkçe dil çevirisi"""
 
     def __init__(self):
+        super().__init__()
+        self.bluetooth_forget_failed = 'Cihaz unutulamadı'
+        self.forget = 'Unut'
+        self.forget_in_progress = 'Unutuluyor...'
         # app description
         self.msg_desc = "Linux için şık bir GTK temalı kontrol paneli."
         self.msg_app_url = "https://github.com/quantumvoid0/better-control"
@@ -1861,7 +1921,10 @@ def _map_system_lang_to_code(system_lang: str, logger: Optional[Logger] = None) 
         return "en"
 
 
-def get_translations(logging: Optional[Logger] = None, lang: str = "en") -> Translation:
+Translation = English
+
+
+def get_translations(logging: Optional[Logger] = None, lang: str = "en") -> English:
     """Load the language according to the selected language
 
     Args:
@@ -1869,7 +1932,7 @@ def get_translations(logging: Optional[Logger] = None, lang: str = "en") -> Tran
                    'default' will use the system's $LANG environment variable
 
     Returns:
-        Translation: Translation object for the selected language
+        English: Translation object for the selected language
     """
     # Handle 'default' option by checking system's LANG environment variable
     if lang == "default":

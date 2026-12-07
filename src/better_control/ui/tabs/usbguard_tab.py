@@ -233,16 +233,10 @@ class USBGuardTab(Gtk.Box):
             else:
                 error_display = get_translations().usbguard_error
 
-            if hasattr(self.logging, 'log_error'):
-                self.logging.log_error(f"USBGuard error: {error_msg}")
-            else:
-                print(f"USBGuard error: {error_msg}")
+            self.logging.log(LogLevel.Error, f"USBGuard error: {error_msg}")
             self.show_error_with_perm_button(error_display)
         except FileNotFoundError:
-            if hasattr(self.logging, 'log_error'):
-                self.logging.log_error("USBGuard not installed")
-            else:
-                print("USBGuard not installed")
+            self.logging.log(LogLevel.Error, "USBGuard not installed")
             self.show_error(get_translations().usbguard_not_installed)
 
     # Common vendor and product mappings
@@ -288,7 +282,7 @@ class USBGuardTab(Gtk.Box):
             if not self.hidden_devices.contains(device_id):
                 visible_devices.append(line)
             else:
-                self.logging.log_info(f"Filtering out hidden device: {device_id}")
+                self.logging.log(LogLevel.Debug, f"Filtering out hidden device: {device_id}")
 
         if not visible_devices:
             self.show_error(get_translations().no_devices)
@@ -342,8 +336,7 @@ Status: {status_text}
 
             except Exception as e:
                 display_text = f"{device_info} ({status})"
-                if hasattr(self.logging, 'log_error'):
-                    self.logging.log_error(f"Failed to parse device info: {e}")
+                self.logging.log(LogLevel.Error, f"Failed to parse device info: {e}")
 
             # Create device row with compact layout
             row = Gtk.ListBoxRow()
@@ -501,10 +494,7 @@ Status: {status_text}
             self.manual_operations.discard(device_id)
 
         except subprocess.CalledProcessError as e:
-            if hasattr(self.logging, 'log_error'):
-                self.logging.log_error(f"Failed to allow device: {e}")
-            else:
-                print(f"Failed to allow device: {e}")
+            self.logging.log(LogLevel.Error, f"Failed to allow device: {e}")
             self.show_error(get_translations().operation_failed)
 
     def on_permanent_allow_device(self, widget, device_id):
@@ -533,10 +523,7 @@ Status: {status_text}
             self.manual_operations.discard(device_id)
 
         except subprocess.CalledProcessError as e:
-            if hasattr(self.logging, 'log_error'):
-                self.logging.log_error(f"Failed to permanently allow device: {e}")
-            else:
-                print(f"Failed to permanently allow device: {e}")
+            self.logging.log(LogLevel.Error, f"Failed to permanently allow device: {e}")
             self.show_error(get_translations().operation_failed)
 
     def on_block_device(self, widget, device_id):
@@ -569,10 +556,7 @@ Status: {status_text}
             self.manual_operations.discard(device_id)
 
         except subprocess.CalledProcessError as e:
-            if hasattr(self.logging, 'log_error'):
-                self.logging.log_error(f"Failed to block device: {e}")
-            else:
-                print(f"Failed to block device: {e}")
+            self.logging.log(LogLevel.Error, f"Failed to block device: {e}")
             self.show_error(get_translations().operation_failed)
 
 
@@ -752,8 +736,7 @@ Status: {status_text}
         except subprocess.CalledProcessError as e:
             error_msg = e.stderr.decode('utf-8') if e.stderr else str(e)
             self.show_error(f"Failed to get policy:\n{error_msg}")
-            if hasattr(self.logging, 'log_error'):
-                self.logging.log_error(f"Policy error: {error_msg}")
+            self.logging.log(LogLevel.Error, f"Policy error: {error_msg}")
 
 
             # Create text view with monospace font
@@ -791,8 +774,7 @@ Status: {status_text}
         except subprocess.CalledProcessError as e:
             error_msg = e.stderr.decode('utf-8') if e.stderr else str(e)
             self.show_error(f"Failed to get policy:\n{error_msg}")
-            if hasattr(self.logging, 'log_error'):
-                self.logging.log_error(f"Policy error: {error_msg}")
+            self.logging.log(LogLevel.Error, f"Policy error: {error_msg}")
 
 
 
@@ -857,10 +839,7 @@ Status: {status_text}
                 "curl -s https://raw.githubusercontent.com/quantumvoid0/better-control/refs/heads/main/src/utils/usbguard_permissions.sh | sh"
             ], check=True)
         except subprocess.CalledProcessError as e:
-            if hasattr(self.logging, 'log_error'):
-                self.logging.log_error(f"Failed to give permissions: {e}")
-            else:
-                print(f"Failed to give permissions: {e}")
+            self.logging.log(LogLevel.Error, f"Failed to give permissions: {e}")
 
     def get_device_name(self, device_info):
         """Helper method to extract device name from info string"""
@@ -953,17 +932,14 @@ Status: {status_text}
                         ##f"{device_name} was permanently blocked"
                     #])
                     # Log the blocking
-                    if hasattr(self.logging, 'info'):
-                        self.logging.info(f"Permanently blocked device {device_id} ({device_name})")
+                    self.logging.log(LogLevel.Info, f"Permanently blocked device {device_id} ({device_name})")
                 except subprocess.CalledProcessError as e:
-                    if hasattr(self.logging, 'error'):
-                        self.logging.error(f"Failed to block device {device_id}: {e}")
+                    self.logging.log(LogLevel.Error, f"Failed to block device {device_id}: {e}")
                     # Retry blocking if first attempt failed
                     try:
                         subprocess.run(["usbguard", "block-device", device_id], check=True)
                     except subprocess.CalledProcessError as e:
-                        if hasattr(self.logging, 'error'):
-                            self.logging.error(f"Failed to block device {device_id} on retry: {e}")
+                        self.logging.log(LogLevel.Error, f"Failed to block device {device_id} on retry: {e}")
 
         # Removed devices
         for device in self.previous_devices - current_set:
@@ -1005,7 +981,7 @@ Status: {status_text}
                 subprocess.run(["pkexec", "systemctl", "stop", "usbguard"], check=True)
             GLib.timeout_add(500, self.check_service_status)
         except subprocess.CalledProcessError as e:
-            self.logging.log_error(f"Failed to change USBGuard service state: {e}")
+            self.logging.log(LogLevel.Error, f"Failed to change USBGuard service state: {e}")
             self.check_service_status()
 
 

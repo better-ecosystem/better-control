@@ -12,8 +12,8 @@ from datetime import datetime
 import signal
 
 from better_control.services.bluetooth import BluetoothManager
-from better_control.core.arg_parser import ArgParse
-from better_control.core.tab_name import read_tab_from_file, tab_name_from_arguments
+from better_control.core.cli import Options
+from better_control.core.tab_name import read_tab_from_file
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib, Gdk  # type: ignore
@@ -36,7 +36,13 @@ from better_control.services.globals import check_hardware_support
 
 class BetterControl(Gtk.Window):
 
-    def __init__(self, txt: Translation, arg_parser: ArgParse, logging: Logger) -> None:
+    def __init__(
+        self,
+        txt: Translation,
+        options: Options,
+        logging: Logger,
+        settings: dict | None = None,
+    ) -> None:
         # Initialize cache directory
         self.cache_dir = os.path.expanduser("~/.cache/better-control")
         os.makedirs(self.cache_dir, exist_ok=True)
@@ -101,7 +107,7 @@ class BetterControl(Gtk.Window):
         self.tabs_thread_running = False
 
         # Check if minimal mode is enabled
-        self.minimal_mode = arg_parser.find_arg(("-m", "--minimal"))
+        self.minimal_mode = options.minimal
         if self.minimal_mode:
             self.logging.log(LogLevel.Info, "Minimal mode enabled")
 
@@ -163,7 +169,7 @@ class BetterControl(Gtk.Window):
         self.animations_css_provider = load_animations_css()
 
         # Load settings and ensure we have the latest language setting
-        self.settings = load_settings(logging)
+        self.settings = settings if settings is not None else load_settings(logging)
         lang = self.settings.get("language", "en")
         self.logging.log(LogLevel.Info, f"Main window loaded language setting: {lang}")
         self.txt = get_translations(logging, lang)
@@ -193,8 +199,7 @@ class BetterControl(Gtk.Window):
         # Skip loading spinner entirely for faster startup
         self.loading_page = -1  # No loading page used anymore
 
-        # Store arg_parser before creating tabs
-        self.arg_parser = arg_parser
+        self.options = options
 
         self.create_lazy_tabs()
         self.create_settings_button()
@@ -250,7 +255,7 @@ class BetterControl(Gtk.Window):
         visibility = self.settings.get("visibility", {})
 
         # Determine active tab (command line args > first visible)
-        active_tab = tab_name_from_arguments(self.arg_parser)
+        active_tab = self.options.tab
         
         # If no args specified, use first visible tab
         if active_tab is None:
@@ -375,7 +380,7 @@ class BetterControl(Gtk.Window):
                     'state': state
                 }, f)
         except Exception as e:
-            self.logging.log(LogLevel.Warning, f"Failed to cache {tab_name} state: {e}")
+            self.logging.log(LogLevel.Warn, f"Failed to cache {tab_name} state: {e}")
 
     def lazy_load_tab(self, notebook, page, page_num):
         """Instantiate tab on first switch if not yet created, using cache if available"""
@@ -418,7 +423,7 @@ class BetterControl(Gtk.Window):
                     try:
                         tab_instance.load_state(cached_state)
                     except Exception as e:
-                        self.logging.log(LogLevel.Warning, f"Failed to load {tab_name} from cache: {e}")
+                        self.logging.log(LogLevel.Warn, f"Failed to load {tab_name} from cache: {e}")
                 
                 tab_instance.show_all()
                 self.notebook.remove_page(page_num)
@@ -434,7 +439,7 @@ class BetterControl(Gtk.Window):
                     try:
                         self.save_to_cache(tab_name, tab_instance.get_state())
                     except Exception as e:
-                        self.logging.log(LogLevel.Warning, f"Failed to cache {tab_name} state: {e}")
+                        self.logging.log(LogLevel.Warn, f"Failed to cache {tab_name} state: {e}")
                 
                 self.logging.log(LogLevel.Info, f"Lazily created tab: {tab_name}")
                 self.show_all()
@@ -587,7 +592,7 @@ class BetterControl(Gtk.Window):
                 active_tab = None
 
             # Set active tab based on command line arguments
-            requested_tab = tab_name_from_arguments(self.arg_parser)
+            requested_tab = self.options.tab
             if requested_tab and requested_tab in self.tab_pages:
                 page_num = self.tab_pages[requested_tab]
                 self.logging.log(LogLevel.Info, f"Setting active tab to {requested_tab} (page {page_num})")
