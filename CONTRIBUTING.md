@@ -1,51 +1,56 @@
-# Contribution
+# Contributing
 
 ## Features
 
-Feel free to propose PR and suggest new features, improvements. 
+Feel free to propose PRs and suggest new features or improvements.
 
 ## Translations
 
-If you wish to contribute with translation for the app into your language, please see the `utils/translations.py` file. if you have any doubts on it feel free to open a discussion or issue
+Translations live in `src/better_control/core/translations.py`. Every language
+class inherits from `English`, so only the strings that differ need to be
+defined.
 
-step 1  : adding translations in `utils/translations.py`
+1. Add a class that subclasses `English` and calls `super().__init__()` before
+   overriding strings:
 
-step 2 : goto `src/better_control.py` and add your language as follows by editing this part
+   ```python
+   class Dutch(English):
+       def __init__(self):
+           super().__init__()
+           self.settings_title = "Instellingen"
+   ```
 
+2. Register the language code in `src/better_control/app.py` (`LANGUAGES`) and
+   in `src/better_control/core/translations.py` (`get_translations`).
+
+3. Add the language to the combo box in
+   `src/better_control/ui/tabs/settings_tab.py`.
+
+4. Run a quick completeness check:
+
+   ```sh
+   PYTHONPATH=src python3 - <<'EOF'
+   from better_control.core.translations import Dutch, English
+   assert not set(vars(English())) - set(vars(Dutch()))
+   EOF
+   ```
+
+## Versioning
+
+The version is stored in three places:
+
+- `src/better_control/__init__.py` (`__version__`)
+- `pyproject.toml` (`project.version`)
+- `betterctl.sh` (the version printed by the installer)
+
+Update all three, then run `uv lock` when `uv` is available.
+
+## Running from a checkout
+
+System dependencies are listed in the README. For development:
+
+```sh
+make install
+# or, without installing:
+PYTHONPATH=src python3 -m better_control
 ```
-def load_language_and_translations(arg_parser, logger):
- 
-    settings = load_settings(logger)
-
-    available_languages = ["en", "es", "pt", "fr", "id", "it", "tr"] --> add here
-
-
- 
-def process_language(arg_parser, logger):
- 
-    settings = load_settings(logger)
-
-    available_languages = ["en", "es", "pt", "fr", "id", "it", "tr"] --> add here
-
-
-```
-
-step 3 : then in `src/ui/tabs/settings.py` edit this part
-```
-        lang_combo.append("pt", "Português")
-        lang_combo.append("fr", "Français")
-        lang_combo.append("id", "Bahasa Indonesia")
-        lang_combo.append("it", "Italian")
-        lang_combo.append("tr", "Turkish")
-        lang_combo.append("add your new language here")
-
-```
-
-step 4 : change to new version
-
-goto `betterctl.sh` and `src/ui/main_window.py` and change the old version to new 
- eg: `6.11.6` --> `6.11.7`
-
-> If you can't find the line with the version just search for the last version and you can find it
-
-

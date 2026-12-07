@@ -1,3 +1,3 @@
 """Better Control application package."""
 
-__version__ = "6.12.2"
+__version__ = "7.0.0"

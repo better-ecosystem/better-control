@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "better-control"
-version = "6.12.2"
+version = "7.0.0"
 description = "A sleek GTK-themed control panel for Linux"
 readme = "README.md"
 requires-python = ">=3.10"

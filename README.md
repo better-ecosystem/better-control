@@ -38,7 +38,7 @@ Before installing, ensure you have `git` and `base-devel` installed.
 | Dependency | Purpose |
 |------------|---------|
 | **GTK 3** | UI framework |
-| **Python Libraries** | python-gobject, python-dbus, python-psutil, python-setproctitle |
+| **Python Libraries** | python-gobject, python-dbus, python-setproctitle |
 
 ### Feature-Specific Dependencies
 
@@ -81,9 +81,11 @@ curl -fsSL https://raw.githubusercontent.com/better-ecosystem/better-control/ref
 **Supported Distributions:**
 - 🔵 Arch-based (Arch, Manjaro, EndeavourOS, etc.)
 - 🟠 Debian-based (Ubuntu, Linux Mint, Pop!_OS, etc.)
-- 🔴 Fedora-based (Fedora, openSUSE, etc.)
+- 🔴 Fedora-based (Fedora, RHEL, etc.)
+- 🦎 openSUSE
 - 🟢 Void Linux
 - 🏔️ Alpine Linux
+- ❄️ Nix/NixOS (community flake)
 
 ### 🔧 Manual Installation
 
@@ -103,6 +105,15 @@ yay -S better-control-git
 
 > [!IMPORTANT]
 > When building manually, ensure you have all [dependencies](#dependencies) installed beforehand.
+
+The source tree is also a Python package. For development with `uv`, create the
+virtual environment from the system Python so the GTK bindings are visible:
+
+```bash
+uv venv --python /usr/bin/python3 --system-site-packages
+uv sync
+uv run better-control
+```
 
 <details>
 <summary><b>➡️ Void Linux</b></summary>
@@ -158,8 +169,8 @@ You can use `betterctl` to update or uninstall the application.
 
 | Keybinding | Action |
 |------------|--------|
-| `Shift + S` | Open Settings Dialog |
-| `Q` or `Ctrl + Q` | Quit Application |
+| `Ctrl + Shift + S` | Open Settings Dialog |
+| `Ctrl + Q` | Quit Application |
 
 ---
 
@@ -188,7 +199,7 @@ Better Control has been tested on Arch Linux with Hyprland, GNOME, and KDE Plasm
   </tr>
   <tr>
     <td align="center"><b>Distributions</b></td>
-    <td align="center">Arch-based ✓ • Fedora-based ✓ • Debian-based ✓ • Void ✓ • Alpine ✓</td>
+    <td align="center">Arch-based ✓ • Fedora-based ✓ • Debian-based ✓ • openSUSE ✓ • Void ✓ • Alpine ✓ • Nix/NixOS ✓</td>
   </tr>
   <tr>
     <td align="center"><b>Desktop Environments</b></td>
