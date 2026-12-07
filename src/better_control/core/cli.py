@@ -9,18 +9,6 @@ from pathlib import Path
 from typing import Sequence
 
 
-TAB_ORDER = (
-    "Volume",
-    "Wi-Fi",
-    "Autostart",
-    "Bluetooth",
-    "Battery",
-    "Display",
-    "Power",
-    "USBGuard",
-)
-
-
 @dataclass(frozen=True)
 class Options:
     force: bool = False

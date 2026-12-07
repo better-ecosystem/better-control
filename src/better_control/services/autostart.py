@@ -5,6 +5,7 @@ from __future__ import annotations
 import configparser
 from dataclasses import dataclass
 from pathlib import Path
+import re
 
 from better_control.core.logger import LogLevel, Logger
 from better_control.core.session import get_current_session
@@ -37,13 +38,14 @@ def _is_hidden(path: Path) -> bool:
 
 
 def _desktop_app(path: Path, enabled: bool) -> StartupApp:
-    name = path.name.removesuffix(".desktop").removesuffix(".disabled")
+    name = path.name.removesuffix(".disabled").removesuffix(".desktop")
+    hidden = _is_hidden(path) if enabled else False
     return StartupApp(
         name=name,
         kind="desktop",
         path=path,
-        enabled=enabled,
-        hidden=_is_hidden(path) if enabled else False,
+        enabled=enabled and not hidden,
+        hidden=hidden,
     )
 
 
@@ -105,42 +107,60 @@ def discover_startup_apps(
 def _write_override(path: Path, hidden: bool) -> bool:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        if hidden:
-            path.write_text(
-                "[Desktop Entry]\nType=Application\nHidden=true\n",
-                encoding="utf-8",
-            )
-        elif path.exists():
-            path.unlink()
+        path.write_text(
+            "[Desktop Entry]\n"
+            "Type=Application\n"
+            f"Hidden={'true' if hidden else 'false'}\n"
+            "X-Better-Control-Override=true\n",
+            encoding="utf-8",
+        )
+        return True
+    except OSError:
+        return False
+
+
+def _set_hidden(path: Path, hidden: bool) -> bool:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    value = "true" if hidden else "false"
+    if re.search(r"(?mi)^Hidden\s*=", text):
+        text = re.sub(r"(?mi)^Hidden\s*=.*$", f"Hidden={value}", text)
+    else:
+        text = text.rstrip() + f"\nHidden={value}\n"
+    try:
+        path.write_text(text, encoding="utf-8")
         return True
     except OSError:
         return False
 
 
 def set_desktop_enabled(app: StartupApp, enabled: bool) -> bool:
-    user_entry = USER_AUTOSTART_DIR / f"{app.name}.desktop"
     if app.path.parent == USER_AUTOSTART_DIR:
-        if enabled:
-            source = app.path if app.path.name.endswith(".desktop.disabled") else app.path
-            target = USER_AUTOSTART_DIR / f"{app.name}.desktop"
-            if source.name.endswith(".desktop.disabled"):
+        target = USER_AUTOSTART_DIR / f"{app.name}.desktop"
+        if not enabled:
+            if app.path.name.endswith(".desktop.disabled"):
+                return True
+            try:
+                app.path.rename(USER_AUTOSTART_DIR / f"{app.name}.desktop.disabled")
+                return True
+            except OSError:
+                return False
+
+        source = app.path
+        if source.name.endswith(".desktop.disabled"):
+            try:
                 source.rename(target)
-            return True
+            except OSError:
+                return False
+            source = target
+        if app.hidden:
+            return _set_hidden(source, False)
+        return True
 
-        target = USER_AUTOSTART_DIR / f"{app.name}.desktop.disabled"
-        source = USER_AUTOSTART_DIR / f"{app.name}.desktop"
-        if source.exists():
-            source.rename(target)
-            return True
-        return app.path.exists()
-
-    if not enabled:
-        return _write_override(user_entry, hidden=True)
-    if app.hidden:
-        return _write_override(user_entry, hidden=False)
-    if user_entry.exists():
-        user_entry.unlink()
-    return True
+    override = USER_AUTOSTART_DIR / f"{app.name}.desktop"
+    return _write_override(override, hidden=not enabled)
 
 
 def set_startup_enabled(app: StartupApp, enabled: bool, logger: Logger) -> bool:

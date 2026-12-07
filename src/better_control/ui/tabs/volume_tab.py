@@ -785,7 +785,7 @@ class VolumeTab(Gtk.Box):
 
         # Name
         name_label = Gtk.Label()
-        name_label.set_markup(f"<b>{app['name']}</b>")
+        name_label.set_markup(f"<b>{GLib.markup_escape_text(app['name'])}</b>")
         name_label.set_halign(Gtk.Align.START)
         name_label.set_hexpand(True)
         app_grid.attach(name_label, 1, 0, 1, 1)
@@ -1285,7 +1285,7 @@ class VolumeTab(Gtk.Box):
 
                 # App name with bold styling
                 name_label = Gtk.Label()
-                name_label.set_markup(f"<b>{app['name']}</b>")
+                name_label.set_markup(f"<b>{GLib.markup_escape_text(app['name'])}</b>")
                 name_label.set_halign(Gtk.Align.START)
                 name_label.set_hexpand(True)
                 app_grid.attach(name_label, 1, 0, 1, 1)

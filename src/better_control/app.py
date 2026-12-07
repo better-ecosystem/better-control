@@ -14,7 +14,12 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 
 from gi.repository import GLib, Gtk  # type: ignore
-from setproctitle import setproctitle
+
+try:
+    from setproctitle import setproctitle  # type: ignore
+except ImportError:
+    def setproctitle(_name: str) -> None:
+        """setproctitle is optional when running from a source checkout."""
 
 from better_control.config.paths import runtime_dir
 from better_control.config.settings import ensure_config_dir, load_settings, save_settings

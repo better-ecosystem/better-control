@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -23,6 +24,17 @@ DEFAULT_COMMANDS = {
     "reboot": "systemctl reboot",
     "shutdown": "systemctl poweroff",
 }
+
+if shutil.which("systemctl") is None:
+    loginctl = shutil.which("loginctl")
+    DEFAULT_COMMANDS.update(
+        {
+            "suspend": f"{loginctl} suspend" if loginctl else "zzz",
+            "hibernate": f"{loginctl} hibernate" if loginctl else "ZZZ",
+            "reboot": "reboot",
+            "shutdown": "poweroff",
+        }
+    )
 
 DEFAULT_COLORS = {
     "lock": "#4A90D9",
@@ -81,6 +93,11 @@ def load_power_settings(logger: Logger) -> dict[str, Any]:
                 settings = json.load(handle)
             if not isinstance(settings, dict):
                 raise ValueError("power settings root is not an object")
+            commands = settings.get("commands")
+            if isinstance(commands, dict) and shutil.which("systemctl") is None:
+                for action, command in commands.items():
+                    if isinstance(command, str) and command.startswith("systemctl "):
+                        commands[action] = DEFAULT_COMMANDS.get(action, command)
             return _merge_defaults(settings)
         except (OSError, ValueError, json.JSONDecodeError) as error:
             logger.log(LogLevel.Error, f"Could not load power settings: {error}")

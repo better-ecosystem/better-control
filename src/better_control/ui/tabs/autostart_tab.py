@@ -219,7 +219,7 @@ class AutostartTab(Gtk.Box):
     def get_startup_apps(self):
         return discover_startup_apps(
             include_system=self.toggle1_switch.get_active(),
-            include_hidden=False,
+            include_hidden=True,
             logger=self.logging,
         )
 
@@ -232,7 +232,7 @@ class AutostartTab(Gtk.Box):
         def populate() -> None:
             apps = discover_startup_apps(
                 include_system=include_system,
-                include_hidden=False,
+                include_hidden=True,
                 logger=self.logging,
             )
             GLib.idle_add(self._render_apps, apps)

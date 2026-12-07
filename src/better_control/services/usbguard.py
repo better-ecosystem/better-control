@@ -90,7 +90,7 @@ def parse_devices(output: str) -> list[USBDevice]:
 
 
 def list_devices(logger: Logger) -> list[USBDevice]:
-    result = _run(["usbguard", "list-devices"], logger, check=False)
+    result = _run(["usbguard", "list-devices"], logger, check=False, timeout=5)
     if result is None:
         raise USBGuardError("Could not run usbguard")
     if result.returncode != 0:
@@ -116,8 +116,13 @@ def policy_text(logger: Logger) -> str:
 
 
 def service_active(logger: Logger) -> bool:
-    result = _run(["systemctl", "is-active", "usbguard"], logger, check=False)
-    return result is not None and result.stdout.strip() == "active"
+    if shutil.which("systemctl"):
+        result = _run(["systemctl", "is-active", "usbguard"], logger, check=False)
+        return result is not None and result.stdout.strip() == "active"
+    if shutil.which("rc-service"):
+        result = _run(["rc-service", "usbguard", "status"], logger, check=False)
+        return result is not None and result.returncode == 0
+    return False
 
 
 def _privileged(argv: list[str], logger: Logger) -> bool:
@@ -154,7 +159,12 @@ def block_device(device_id: str, logger: Logger, permanent: bool = True) -> bool
 
 def set_service_running(running: bool, logger: Logger) -> bool:
     action = "start" if running else "stop"
-    return _privileged(["systemctl", action, "usbguard"], logger)
+    if shutil.which("systemctl"):
+        return _privileged(["systemctl", action, "usbguard"], logger)
+    if shutil.which("rc-service"):
+        return _privileged(["rc-service", "usbguard", action], logger)
+    logger.log(LogLevel.Error, "No supported service manager found for USBGuard")
+    return False
 
 
 def permissions_script() -> Path | None:

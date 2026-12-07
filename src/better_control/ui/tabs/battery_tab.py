@@ -132,7 +132,7 @@ class BatteryTab(Gtk.Box):
 
         # Battery name & percentage
         header_label = Gtk.Label(xalign=0)
-        header_label.set_markup(f"<b>{title}</b> - {charge_percentage}%")
+        header_label.set_markup(f"<b>{GLib.markup_escape_text(title)}</b> - {charge_percentage}%")
         header_box.pack_start(header_label, True, True, 5)
 
         # Create the expander widget
@@ -158,7 +158,7 @@ class BatteryTab(Gtk.Box):
         # Manufacturer info
         manufacturer = battery_info.get("Manufacturer", "Unknown")
         manufacturer_label = Gtk.Label(xalign=0)
-        manufacturer_label.set_markup(f"<span size='small'>Manufacturer: {manufacturer}</span>")
+        manufacturer_label.set_markup(f"<span size='small'>Manufacturer: {GLib.markup_escape_text(manufacturer)}</span>")
         content_box.pack_start(manufacturer_label, False, False, 0)
 
         # Battery detailed status
@@ -172,17 +172,17 @@ class BatteryTab(Gtk.Box):
 
         # State label
         state_label = Gtk.Label()
-        state_label.set_markup(f"<span size='large'>{state_text.capitalize()}</span>")
+        state_label.set_markup(f"<span size='large'>{GLib.markup_escape_text(state_text.capitalize())}</span>")
         status_box.pack_start(state_label, False, False, 15)
 
         # Time estimates
         if "Time to Empty" in battery_info and "discharging" in state_text.lower():
             time_label = Gtk.Label(xalign=0)
-            time_label.set_markup(f"<span weight='bold'>Time remaining:</span> {battery_info['Time to Empty']}")
+            time_label.set_markup(f"<span weight='bold'>Time remaining:</span> {GLib.markup_escape_text(battery_info['Time to Empty'])}")
             status_box.pack_end(time_label, False, False, 0)
         elif "Time to Full" in battery_info and "charging" in state_text.lower():
             time_label = Gtk.Label(xalign=0)
-            time_label.set_markup(f"<span weight='bold'>Full in:</span> {battery_info['Time to Full']}")
+            time_label.set_markup(f"<span weight='bold'>Full in:</span> {GLib.markup_escape_text(battery_info['Time to Full'])}")
             status_box.pack_end(time_label, False, False, 0)
 
         content_box.pack_start(status_box, False, False, 0)

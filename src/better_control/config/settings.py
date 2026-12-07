@@ -16,23 +16,23 @@ from better_control.core.logger import LogLevel, Logger
 
 SETTINGS_FILE = config_dir() / "settings.json"
 
+TAB_NAMES = (
+    "Volume",
+    "Wi-Fi",
+    "Bluetooth",
+    "Battery",
+    "Display",
+    "Power",
+    "Autostart",
+    "USBGuard",
+)
+
 DEFAULT_SETTINGS: dict[str, Any] = {
     "visibility": {},
-    "positions": {},
-    "usbguard_hidden_devices": [],
     "language": "en",
     "vertical_tabs": False,
     "vertical_tabs_icon_only": False,
-    "tab_order": [
-        "Volume",
-        "Wi-Fi",
-        "Bluetooth",
-        "Battery",
-        "Display",
-        "Power",
-        "Autostart",
-        "USBGuard",
-    ],
+    "tab_order": list(TAB_NAMES),
 }
 
 _lock = threading.RLock()
@@ -54,6 +54,22 @@ def _merge_defaults(settings: dict[str, Any]) -> dict[str, Any]:
             merged[key].update(value)
         else:
             merged[key] = value
+
+    if not isinstance(merged.get("visibility"), dict):
+        merged["visibility"] = {}
+    if not isinstance(merged.get("tab_order"), list):
+        merged["tab_order"] = list(DEFAULT_SETTINGS["tab_order"])
+    else:
+        merged["tab_order"] = [
+            name for name in merged["tab_order"] if isinstance(name, str)
+        ]
+        if not merged["tab_order"]:
+            merged["tab_order"] = list(DEFAULT_SETTINGS["tab_order"])
+    for key in ("vertical_tabs", "vertical_tabs_icon_only"):
+        if not isinstance(merged.get(key), bool):
+            merged[key] = False
+    if not isinstance(merged.get("language"), str):
+        merged["language"] = "en"
     return merged
 
 

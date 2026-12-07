@@ -11,7 +11,6 @@ from better_control.config.paths import config_dir, ensure_directory
 from better_control.core.logger import LogLevel, Logger
 
 HIDDEN_DEVICES_FILE = config_dir() / "hidden_devices.json"
-PERMANENT_DEVICES_FILE = config_dir() / "permanent_devices.json"
 
 
 class DeviceStorage:
@@ -86,8 +85,3 @@ class DeviceStorage:
 class HiddenDevices(DeviceStorage):
     def __init__(self, logger: Logger) -> None:
         super().__init__(HIDDEN_DEVICES_FILE, logger)
-
-
-class PermanentDevices(DeviceStorage):
-    def __init__(self, logger: Logger) -> None:
-        super().__init__(PERMANENT_DEVICES_FILE, logger)

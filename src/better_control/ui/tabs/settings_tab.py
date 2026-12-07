@@ -8,7 +8,7 @@ from better_control.core.translations import English, Spanish, Portuguese, Frenc
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GObject  # type: ignore
 
-from better_control.config.settings import load_settings, save_settings
+from better_control.config.settings import TAB_NAMES, load_settings, save_settings
 
 
 class SettingsTab(Gtk.Box):
@@ -278,20 +278,14 @@ class SettingsTab(Gtk.Box):
         self.notebook.append_page(lang_box_outer, lang_label_box)
 
     def update_ui_order(self):
-        tab_order = self.settings.get("tab_order", ["Volume", "Wi-Fi", "Bluetooth", "Battery", "Display", "Power", "Autostart", "USBGuard"])
-        all_tabs = ["Volume", "Wi-Fi", "Bluetooth", "Battery", "Display", "Power", "Autostart", "USBGuard"]
-        for tab in all_tabs:
-            if tab not in tab_order:
-                if tab == "Autostart":
-                    if "USBGuard" in tab_order:
-                        autostart_index = tab_order.index("USBGuard")
-                        tab_order.insert(autostart_index, tab)
-                    else:
-                        tab_order.append(tab)
-                elif tab == "USBGuard":
-                    tab_order.append(tab)
-                else:
-                    tab_order.append(tab)
+        tab_order = self.settings.get("tab_order", list(TAB_NAMES))
+        for tab in TAB_NAMES:
+            if tab in tab_order:
+                continue
+            if tab == "Autostart" and "USBGuard" in tab_order:
+                tab_order.insert(tab_order.index("USBGuard"), tab)
+            else:
+                tab_order.append(tab)
 
         self.settings["tab_order"] = tab_order
         save_settings(self.settings, self.logging)
@@ -336,7 +330,7 @@ class SettingsTab(Gtk.Box):
         self.emit("vertical-tabs-icon-only-changed", active)
 
     def on_move_up_clicked(self, button, tab_name):
-        tab_order = self.settings.get("tab_order", ["Volume", "Wi-Fi", "Bluetooth", "Battery", "Display", "Power", "Autostart", "USBGuard"])
+        tab_order = self.settings.get("tab_order", list(TAB_NAMES))
         current_index = tab_order.index(tab_name)
         if current_index > 0:
             tab_order[current_index], tab_order[current_index - 1] = tab_order[current_index - 1], tab_order[current_index]
@@ -346,7 +340,7 @@ class SettingsTab(Gtk.Box):
             self.emit("tab-order-changed", tab_order)
 
     def on_move_down_clicked(self, button, tab_name):
-        tab_order = self.settings.get("tab_order", ["Volume", "Wi-Fi", "Bluetooth", "Battery", "Display", "Power", "Autostart", "USBGuard"])
+        tab_order = self.settings.get("tab_order", list(TAB_NAMES))
         current_index = tab_order.index(tab_name)
         if current_index >= len(tab_order) - 1:
             return
@@ -355,14 +349,6 @@ class SettingsTab(Gtk.Box):
         save_settings(self.settings, self.logging)
         self.update_ui_order()
         self.emit("tab-order-changed", tab_order)
-
-    def save_window_size(self, width: int, height: int):
-        if "window_size" not in self.settings:
-            self.settings["window_size"] = {}
-        self.settings["window_size"]["settings_width"] = width
-        self.settings["window_size"]["settings_height"] = height
-        save_settings(self.settings, self.logging)
-        self.logging.log(LogLevel.Info, f"Saved reference window size: {width}x{height}")
 
     def on_language_changed(self, combo):
         lang = combo.get_active_id()

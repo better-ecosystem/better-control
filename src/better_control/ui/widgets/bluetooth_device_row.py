@@ -6,7 +6,7 @@ from better_control.core.translations import English, Spanish # type: ignore
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Pango", "1.0")
-from gi.repository import Gtk, Pango # type: ignore
+from gi.repository import GLib, Gtk, Pango # type: ignore
 
 class BluetoothDeviceRow(Gtk.ListBoxRow):
     def __init__(self, device, txt:English|Spanish):
@@ -43,7 +43,7 @@ class BluetoothDeviceRow(Gtk.ListBoxRow):
         name_label.set_ellipsize(Pango.EllipsizeMode.END)
         name_label.set_max_width_chars(20)
         if self.is_connected:
-            name_label.set_markup(f"<b>{self.device_name}</b>")
+            name_label.set_markup(f"<b>{GLib.markup_escape_text(self.device_name)}</b>")
         name_status_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         name_status_box.pack_start(name_label, False, True, 0)
 
