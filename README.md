@@ -106,14 +106,20 @@ yay -S better-control-git
 > [!IMPORTANT]
 > When building manually, ensure you have all [dependencies](#dependencies) installed beforehand.
 
-The source tree is also a Python package. For development with `uv`, create the
-virtual environment from the system Python so the GTK bindings are visible:
+The source tree is also a Python package. Python runtime dependencies are
+declared in `pyproject.toml`, so `uv` installs them automatically:
 
 ```bash
-uv venv --python /usr/bin/python3 --system-site-packages
+uv venv --python /usr/bin/python3
 uv sync
 uv run better-control
 ```
+
+`PyGObject` and `dbus-python` compile against system libraries. Install the
+matching development headers (`gobject-introspection`, Cairo, D-Bus, and
+`pkg-config`) if your distro does not already provide them. Distro packages
+such as NetworkManager, BlueZ, and brightnessctl are still required for their
+respective features.
 
 <details>
 <summary><b>➡️ Void Linux</b></summary>

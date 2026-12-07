@@ -47,10 +47,17 @@ Update all three, then run `uv lock` when `uv` is available.
 
 ## Running from a checkout
 
-System dependencies are listed in the README. For development:
+System dependencies are listed in the README. Python runtime dependencies are
+declared in `pyproject.toml`. For development:
 
 ```sh
-make install
-# or, without installing:
+uv venv --python /usr/bin/python3
+uv sync
+uv run better-control
+```
+
+Without installing, the source tree also runs with:
+
+```sh
 PYTHONPATH=src python3 -m better_control
 ```
