@@ -10,13 +10,17 @@ CONFIG_FILES = [
     Path.home() / ".config/hypr/autostart.conf"
         ]
 
-def get_hyprland_startup_apps():
-    """Retrieve apps started using exec-once in Hyprland"""
+def get_hyprland_startup_apps(logger=None):
+    """Retrieve apps started with exec-once in Hyprland."""
     startup_apps = {}
     for hypr_config in CONFIG_FILES:
         if hypr_config.exists():
-            with open(hypr_config, "r") as f:
-                lines = f.readlines()
+            try:
+                lines = hypr_config.read_text(encoding="utf-8").splitlines(keepends=True)
+            except OSError as error:
+                if logger is not None:
+                    logger.log(LogLevel.Warn, f"Could not read {hypr_config}: {error}")
+                continue
 
             for i, line in enumerate(lines):
                 stripped = line.strip()
@@ -42,33 +46,30 @@ def get_hyprland_startup_apps():
                     }
     return startup_apps
 
-def toggle_hyprland_startup(command):
-    """Toggle the startup state of command in Hyprland config"""
-    apps = get_hyprland_startup_apps()
+def toggle_hyprland_startup(command, logger=None):
+    """Toggle a startup command in the Hyprland configuration."""
+    apps = get_hyprland_startup_apps(logger)
     if command not in apps:
-        print(f"Command '{command}' not found in Hyprland autostart apps.")
-        return
-    
+        if logger is not None:
+            logger.log(LogLevel.Warn, f"Command '{command}' not found in Hyprland autostart apps")
+        return False
+
     app_info = apps[command]
     config_path = app_info["path"]
-    
-    with open(config_path, "r") as f:
-        lines = f.readlines()
-    
-    if app_info["enabled"]:
-        # Comment out the line to disable the app
-        lines[app_info["line_index"]] = f"# {lines[app_info['line_index']].lstrip('# ').strip()}\n"
-        print(f"Disabled startup for: {command}")
-    else:
-        # Uncomment the line to enable the app
-        lines[app_info["line_index"]] = lines[app_info["line_index"]].lstrip("# ").strip() + "\n"
-        print(f"Enabled startup for: {command}")
-    
-    with open(config_path, "w") as f:
-        f.writelines(lines)
-    
-    # Reload hyprland
-    subprocess.run(["hyprctl", "reload"])
+    try:
+        lines = config_path.read_text(encoding="utf-8").splitlines(keepends=True)
+        index = app_info["line_index"]
+        if app_info["enabled"]:
+            lines[index] = f"# {lines[index].strip()}\n"
+        else:
+            lines[index] = lines[index].lstrip("# ").strip() + "\n"
+        config_path.write_text("".join(lines), encoding="utf-8")
+        subprocess.run(["hyprctl", "reload"], check=False, capture_output=True)
+        return True
+    except (OSError, IndexError) as error:
+        if logger is not None:
+            logger.log(LogLevel.Error, f"Could not toggle Hyprland autostart entry: {error}")
+        return False
     
 def set_better_control_floating_rule(logger=None):
     """Best-effort runtime float rule for the better-control window.

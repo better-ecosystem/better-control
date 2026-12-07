@@ -1,126 +1,164 @@
 #!/usr/bin/env python3
+"""USBGuard device management tab."""
 
-import subprocess
+from __future__ import annotations
+
 import threading
-from gi.repository import Gtk, GLib , Gdk # type: ignore
+
+import gi  # type: ignore
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk  # type: ignore
+
+from better_control.config.hidden_devices import HiddenDevices
 from better_control.core.logger import LogLevel
-from better_control.core.translations import get_translations
+from better_control.services.usbguard import (
+    USBDevice,
+    USBGuardError,
+    allow_device,
+    block_device,
+    grant_permissions,
+    installed,
+    list_devices,
+    policy_text,
+    service_active,
+    set_service_running,
+)
+
+
+def _escape(value: object) -> str:
+    return GLib.markup_escape_text(str(value))
+
 
 class USBGuardTab(Gtk.Box):
     def __init__(self, logging, txt):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.logging = logging
         self.txt = txt
-        self.previous_devices = None  # Initialize as None to skip first refresh
-        from better_control.config.hidden_devices import HiddenDevices
         self.hidden_devices = HiddenDevices(logging)
-        self.manual_operations = set()  # Track devices being manually allowed/blocked
+
+        self.is_visible = False
+        self._destroyed = False
+        self._refresh_running = False
+        self._operation_running = False
+        self._service_busy = False
+        self._refresh_source = None
+        self._service_handler_id = None
+
         self.set_margin_start(10)
         self.set_margin_end(10)
         self.set_margin_top(10)
         self.set_margin_bottom(10)
 
-        # Main header container
+        self._build_ui()
+        self.connect("destroy", self.on_destroy)
+        self.connect("map", self.on_mapped)
+        self.connect("unmap", self.on_unmapped)
+        self.connect("key-press-event", self.on_key_press)
+
+        self._refresh_source = GLib.timeout_add_seconds(5, self._auto_refresh)
+        self.refresh_devices()
+
+    def _build_ui(self) -> None:
         header_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
 
-        # Top row: Icon, title and refresh button
         top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-
-        usb_icon = Gtk.Image.new_from_icon_name("drive-removable-media-symbolic", Gtk.IconSize.DIALOG)
-        ctx = usb_icon.get_style_context()
-        ctx.add_class("usb-icon")
-
-        def on_enter(widget, event):
-            ctx.add_class("usb-icon-animate")
-
-        def on_leave(widget, event):
-            ctx.remove_class("usb-icon-animate")
+        usb_icon = Gtk.Image.new_from_icon_name(
+            "drive-removable-media-symbolic", Gtk.IconSize.DIALOG
+        )
+        context = usb_icon.get_style_context()
+        context.add_class("usb-icon")
 
         icon_event_box = Gtk.EventBox()
         icon_event_box.add(usb_icon)
-        icon_event_box.connect("enter-notify-event", on_enter)
-        icon_event_box.connect("leave-notify-event", on_leave)
-
+        icon_event_box.connect(
+            "enter-notify-event",
+            lambda *_: context.add_class("usb-icon-animate"),
+        )
+        icon_event_box.connect(
+            "leave-notify-event",
+            lambda *_: context.remove_class("usb-icon-animate"),
+        )
         top_row.pack_start(icon_event_box, False, False, 0)
 
-        usb_label = Gtk.Label()
-        usb_label.set_markup("<span weight='bold' size='large'>USBGuard</span>")
-        usb_label.set_halign(Gtk.Align.START)
-        top_row.pack_start(usb_label, False, False, 0)
+        title = Gtk.Label()
+        title.set_markup(
+            f"<span weight='bold' size='large'>{_escape(getattr(self.txt, 'usbguard_title', 'USBGuard'))}</span>"
+        )
+        title.set_halign(Gtk.Align.START)
+        top_row.pack_start(title, False, False, 0)
 
-        # Status indicator
         self.status_indicator = Gtk.Label()
         self.status_indicator.set_margin_start(10)
         top_row.pack_start(self.status_indicator, False, False, 0)
-
-        # Spacer
         top_row.pack_start(Gtk.Box(), True, True, 0)
 
-        # Refresh button
         self.refresh_button = Gtk.Button()
         self.refresh_button.set_valign(Gtk.Align.CENTER)
-        self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
-        self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-        self.refresh_label = Gtk.Label(label="Refresh")
-        self.refresh_label.set_margin_start(5)
-        self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
+        self.refresh_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        self.refresh_icon = Gtk.Image.new_from_icon_name(
+            "view-refresh-symbolic", Gtk.IconSize.BUTTON
+        )
+        self.refresh_spinner = Gtk.Spinner()
+        self.refresh_label = Gtk.Label(
+            label=getattr(self.txt, "usbguard_refresh", "Refresh")
+        )
 
-        # Animation controller
-        self.refresh_revealer = Gtk.Revealer()
-        self.refresh_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT)
-        self.refresh_revealer.set_transition_duration(150)
-        self.refresh_revealer.add(self.refresh_label)
-        self.refresh_revealer.set_reveal_child(False)
-        self.refresh_btn_box.pack_start(self.refresh_revealer, False, False, 0)
+        revealer = Gtk.Revealer()
+        revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT)
+        revealer.set_transition_duration(150)
+        revealer.add(self.refresh_label)
+        revealer.set_reveal_child(False)
 
-        self.refresh_button.add(self.refresh_btn_box)
-        refresh_tooltip = getattr(self.txt, "refresh_tooltip", "Refresh and Scan for Devices")
-        self.refresh_button.set_tooltip_text(refresh_tooltip)
+        self.refresh_box.pack_start(self.refresh_icon, False, False, 0)
+        self.refresh_box.pack_start(self.refresh_spinner, False, False, 0)
+        self.refresh_box.pack_start(revealer, False, False, 0)
+        self.refresh_button.add(self.refresh_box)
+        self.refresh_button.set_tooltip_text(
+            getattr(self.txt, "refresh_tooltip", "Refresh and scan for devices")
+        )
         self.refresh_button.connect("clicked", self.refresh_devices)
-
-        # Hover behavior
-        self.refresh_button.set_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
-        self.refresh_button.connect("enter-notify-event", self.on_refresh_enter)
-        self.refresh_button.connect("leave-notify-event", self.on_refresh_leave)
-
-        # Add refresh button to header
+        self.refresh_button.set_events(
+            Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
+        )
+        self.refresh_button.connect(
+            "enter-notify-event",
+            lambda *_: revealer.set_reveal_child(True),
+        )
+        self.refresh_button.connect(
+            "leave-notify-event",
+            lambda *_: revealer.set_reveal_child(False),
+        )
         top_row.pack_end(self.refresh_button, False, False, 0)
-
         header_box.pack_start(top_row, False, False, 0)
 
-        # Bottom row: Status label and toggle switch with spacing
         bottom_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         bottom_row.set_margin_top(14)
         bottom_row.set_margin_start(3)
         bottom_row.set_margin_end(3)
 
-        # Status label aligned left
-        status_label = Gtk.Label()
-        status_label.set_markup("<b>USBGuard Status</b>")
-        status_label.set_halign(Gtk.Align.START)
-        status_label.set_margin_start(10)  # Additional left margin
-        bottom_row.pack_start(status_label, False, False, 0)
-
-        # Spacer to push switch to right
+        status_title = Gtk.Label()
+        status_title.set_markup("<b>USBGuard Status</b>")
+        status_title.set_halign(Gtk.Align.START)
+        status_title.set_margin_start(10)
+        bottom_row.pack_start(status_title, False, False, 0)
         bottom_row.pack_start(Gtk.Box(), True, True, 0)
 
-        # Power switch
         self.power_switch = Gtk.Switch()
-        self.power_switch.set_margin_end(10)  # Additional right margin
-        self.power_switch.connect("notify::active", self.on_power_switched)
+        self.power_switch.set_margin_end(10)
+        self._service_handler_id = self.power_switch.connect(
+            "notify::active", self.on_power_switched
+        )
         bottom_row.pack_end(self.power_switch, False, False, 0)
-
         header_box.pack_start(bottom_row, False, False, 0)
         self.pack_start(header_box, False, False, 0)
 
-        # Initial service status check
-        self.check_service_status()
-
-        # Status label
         self.status_label = Gtk.Label()
+        self.status_label.set_line_wrap(True)
+        self.status_label.set_xalign(0)
         self.pack_start(self.status_label, False, False, 0)
 
-        # Device list
         self.device_list = Gtk.ListBox()
         self.device_list.set_selection_mode(Gtk.SelectionMode.NONE)
         scrolled = Gtk.ScrolledWindow()
@@ -128,660 +166,485 @@ class USBGuardTab(Gtk.Box):
         scrolled.add(self.device_list)
         self.pack_start(scrolled, True, True, 0)
 
-        # Control buttons
         button_box = Gtk.Box(spacing=10)
-        self.manage_button = Gtk.Button(label="Manage Devices")
+        self.manage_button = Gtk.Button(
+            label=getattr(self.txt, "usbguard_manage", "Manage Devices")
+        )
         self.manage_button.connect("clicked", self.show_manage_dialog)
         button_box.pack_start(self.manage_button, False, False, 0)
 
-        self.policy_button = Gtk.Button(label=get_translations().policy)
+        self.policy_button = Gtk.Button(label=getattr(self.txt, "policy", "View Policy"))
         self.policy_button.connect("clicked", self.show_policy_dialog)
         button_box.pack_start(self.policy_button, False, False, 0)
-
         self.pack_end(button_box, False, False, 0)
 
-        self.connect('key-press-event', self.on_key_press)
+    def on_mapped(self, widget) -> None:
+        self.is_visible = True
 
-        # Initial refresh
-        self.refresh_devices(None)
+    def on_unmapped(self, widget) -> None:
+        self.is_visible = False
 
-        # Auto-refresh thread
-        self.refresh_thread_running = True
-        threading.Thread(target=self.auto_refresh_devices, daemon=True).start()
+    def on_destroy(self, widget) -> None:
+        self._destroyed = True
+        if self._refresh_source is not None:
+            GLib.source_remove(self._refresh_source)
+            self._refresh_source = None
 
-     # keybinds for usbguard tab
+    def _auto_refresh(self):
+        if self.is_visible and not self._refresh_running:
+            self.refresh_devices()
+        return True
+
     def on_key_press(self, widget, event):
-        keyval = event.keyval
+        blocked = (
+            Gdk.ModifierType.CONTROL_MASK
+            | Gdk.ModifierType.MOD1_MASK
+            | Gdk.ModifierType.SUPER_MASK
+        )
+        if event.state & blocked:
+            return False
+        if event.keyval not in (Gdk.KEY_r, Gdk.KEY_R):
+            return False
+        if not self.power_switch.get_active():
+            self.logging.log(LogLevel.Info, "USBGuard is not running, cannot refresh")
+            return True
+        self.refresh_devices()
+        return True
 
-        if keyval in (114, 82):
-            if self.power_switch.get_active():
-                self.logging.log(LogLevel.Info, "Refreshing devices via keybind")
-                self.refresh_devices(None)
-                return True
-            else:
-                self.logging.log(LogLevel.Info, "Unable to refresh, USBGuard service is not running")
-                return True
+    def refresh_devices(self, widget=None) -> None:
+        if self._refresh_running or self._destroyed:
+            return
+        self._refresh_running = True
+        if widget is not None:
+            self._set_refreshing(True)
 
+        def worker() -> None:
+            state = {
+                "installed": installed(),
+                "active": False,
+                "devices": [],
+                "error": None,
+            }
+            if state["installed"]:
+                try:
+                    state["active"] = service_active(self.logging)
+                    if state["active"]:
+                        state["devices"] = list_devices(self.logging)
+                except USBGuardError as error:
+                    state["error"] = str(error)
+            GLib.idle_add(self._apply_refresh, state, widget is not None)
 
-    def auto_refresh_devices(self):
-        while self.refresh_thread_running:
-            GLib.idle_add(self.refresh_devices, None)
-            threading.Event().wait(5)  # Refresh every 5 seconds
+        threading.Thread(target=worker, daemon=True).start()
 
-    def refresh_devices(self, widget):
-        try:
-            # First check if USBGuard is installed
-            try:
-                subprocess.run(["which", "usbguard"], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            except subprocess.CalledProcessError:
-                self.status_label.set_markup(
-                    "<span foreground='red'>"
-                    "USBGuard is not installed. Please install it first."
-                    "</span>"
-                )
-                return
+    def _set_refreshing(self, refreshing: bool) -> None:
+        self.refresh_icon.set_visible(not refreshing)
+        self.refresh_spinner.set_visible(refreshing)
+        if refreshing:
+            self.refresh_spinner.start()
+        else:
+            self.refresh_spinner.stop()
 
-            # Then check service status
-            self.check_service_status()
+    def _apply_refresh(self, state: dict, manual: bool):
+        if self._destroyed:
+            return False
+        self._refresh_running = False
+        if manual:
+            self._set_refreshing(False)
 
-            if not self.power_switch.get_active():
-                self.status_label.set_markup(
-                    "<span foreground='orange'>"
-                    "USBGuard service is not running. Enable it to manage devices."
-                    "</span>"
-                )
-                return
-
-            # Get device list excluding hidden devices
-            result = subprocess.run(["usbguard", "list-devices"],
-                                 stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE,
-                                 check=True)
-            current_devices = "\n".join(
-                line for line in result.stdout.decode('utf-8').splitlines()
-                if line.strip() and not self.hidden_devices.contains(line.split()[0].split(':')[0])
+        self._set_switch(state["active"])
+        if state["active"]:
+            self.status_indicator.set_markup(
+                f"<span foreground='green'>● {_escape(getattr(self.txt, 'usbguard_active', 'Active'))}</span>"
+            )
+        else:
+            color = "red" if state["installed"] else "orange"
+            label = getattr(self.txt, "usbguard_inactive", "Inactive")
+            self.status_indicator.set_markup(
+                f"<span foreground='{color}'>○ {_escape(label)}</span>"
             )
 
-            # Force state update on manual refresh
-            if widget:
-                self.previous_devices = None
-                self.manual_operations.clear()
+        self.status_label.set_text("")
+        if not state["installed"]:
+            self.show_error(_escape(getattr(self.txt, "usbguard_not_installed", "USBGuard not installed")))
+            return False
+        if state["error"]:
+            self._show_query_error(state["error"])
+            return False
+        if not state["active"]:
+            self.show_error(_escape(getattr(self.txt, "usbguard_not_running", "USBGuard service not running")))
+            return False
 
-            self.check_device_changes(current_devices)
-            self.update_device_list(current_devices)
-            self.status_label.set_text("")
+        visible = [device for device in state["devices"] if not self.hidden_devices.contains(device.id)]
+        if not visible:
+            self.show_error(_escape(getattr(self.txt, "no_devices", "No USB devices connected")))
+            return False
 
-            # Show loading spinner on refresh button
-            if widget:
-                spinner = Gtk.Spinner()
-                spinner.start()
-                widget.set_image(spinner)
-                GLib.timeout_add(1000, self.reset_refresh_button, widget)
-        except subprocess.CalledProcessError as e:
-            error_msg = e.stderr.decode('utf-8') if e.stderr else "Unknown error"
+        self._render_devices(visible)
+        return False
 
-            # Handle specific permission denied error
-            if "Operation not permitted" in error_msg:
-                error_display = (
-                    "<b>USBGuard Permission Required</b>\n\n"
-                    "- USBGuard requires your user to have access to it to avoid running Better Control with sudo.\n\n"
-                    "- You can give permission easily by clicking the button below or manually apply the commands from the link below\n\n."
-                    "<a href='https://github.com/better-ecosystem/better-control/blob/main/src/utils/usbguard_permissions.sh'>https://github.com/qunatumvoid0/better-control/blob/main/src/utils/usbguard_permissions.sh</a>\n\n"
-                    " Check the source if you're skeptical - we got nothing to hide."
-                )
+    def _set_switch(self, active: bool) -> None:
+        if self._service_handler_id is not None:
+            self.power_switch.handler_block(self._service_handler_id)
+        self.power_switch.set_active(active)
+        if self._service_handler_id is not None:
+            self.power_switch.handler_unblock(self._service_handler_id)
 
-            else:
-                error_display = get_translations().usbguard_error
+    def _show_query_error(self, error: str) -> None:
+        self.logging.log(LogLevel.Error, f"USBGuard query failed: {error}")
+        lowered = error.lower()
+        if "permission" in lowered or "not permitted" in lowered or "access denied" in lowered:
+            self.show_error_with_permission_button()
+        else:
+            self.show_error(
+                f"{_escape(getattr(self.txt, 'usbguard_error', 'Error accessing USBGuard'))}\n\n{_escape(error)}"
+            )
 
-            self.logging.log(LogLevel.Error, f"USBGuard error: {error_msg}")
-            self.show_error_with_perm_button(error_display)
-        except FileNotFoundError:
-            self.logging.log(LogLevel.Error, "USBGuard not installed")
-            self.show_error(get_translations().usbguard_not_installed)
+    def _render_devices(self, devices: list[USBDevice]) -> None:
+        self._clear_list()
+        for device in devices:
+            self.device_list.add(self._device_row(device))
+        self.device_list.show_all()
 
-    # Common vendor and product mappings
-    VENDOR_MAP = {
-        "0x8086": "Intel",
-        "0x8087": "Intel",
-        "0x045e": "Microsoft",
-        "0x046d": "Logitech",
-        "0x04f2": "Chicony",
-        "0x05ac": "Apple",
-        "0x093a": "Pixart",
-        "0x0b05": "ASUS",
-        "0x0cf3": "Qualcomm",
-        "0x1532": "Razer",
-        "0x2109": "VIA Labs"
-    }
+    def _device_row(self, device: USBDevice) -> Gtk.ListBoxRow:
+        row = Gtk.ListBoxRow()
+        row.set_margin_start(5)
+        row.set_margin_end(5)
+        row.set_margin_top(2)
+        row.set_margin_bottom(2)
 
-    PRODUCT_TYPE_MAP = {
-        "0x0001": "Keyboard",
-        "0x0002": "Mouse",
-        "0x0003": "Combo Keyboard/Mouse",
-        "0x0004": "Game Controller",
-        "0x0005": "Pen Tablet",
-        "0x0006": "Scanner",
-        "0x0007": "Camera",
-        "0x0008": "Printer",
-        "0x0009": "Storage",
-        "0x000a": "Audio",
-        "0x000b": "Network"
-    }
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        box.set_margin_start(10)
+        box.set_margin_end(10)
+        box.set_margin_top(5)
+        box.set_margin_bottom(5)
 
-    def update_device_list(self, devices_str):
-        # Clear existing devices
-        for child in self.device_list.get_children():
-            self.device_list.remove(child)
+        icon = Gtk.Image.new_from_icon_name(
+            self._device_icon(device.name), Gtk.IconSize.SMALL_TOOLBAR
+        )
+        icon.set_margin_end(10)
+        box.pack_start(icon, False, False, 0)
 
-        # Filter out hidden devices
-        visible_devices = []
-        for line in devices_str.splitlines():
-            if not line.strip():
-                continue
-            device_id = line.split()[0].split(':')[0]
-            if not self.hidden_devices.contains(device_id):
-                visible_devices.append(line)
-            else:
-                self.logging.log(LogLevel.Debug, f"Filtering out hidden device: {device_id}")
+        info_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        name_label = Gtk.Label()
+        name_label.set_markup(f"<b>{_escape(device.name)}</b>")
+        name_label.set_halign(Gtk.Align.START)
+        name_label.set_xalign(0)
+        info_box.pack_start(name_label, False, False, 0)
 
-        if not visible_devices:
-            self.show_error(get_translations().no_devices)
+        status_colors = {"allow": "green", "block": "red", "reject": "orange"}
+        status_labels = {
+            "allow": getattr(self.txt, "allowed", "Allowed"),
+            "block": getattr(self.txt, "blocked", "Blocked"),
+            "reject": getattr(self.txt, "rejected", "Rejected"),
+        }
+        status = device.status.lower()
+        status_label = Gtk.Label()
+        status_label.set_markup(
+            f"<span foreground='{status_colors.get(status, 'gray')}'>"
+            f"{_escape(status_labels.get(status, device.status))}</span>"
+        )
+        status_label.set_halign(Gtk.Align.START)
+        status_label.set_xalign(0)
+        info_box.pack_start(status_label, False, False, 0)
+
+        details = f"ID: {device.id}"
+        if device.serial:
+            details += f"  •  Serial: {device.serial}"
+        details_label = Gtk.Label()
+        details_label.set_markup(f"<small>{_escape(details)}</small>")
+        details_label.set_halign(Gtk.Align.START)
+        details_label.set_xalign(0)
+        details_label.set_selectable(True)
+        info_box.pack_start(details_label, False, False, 0)
+        box.pack_start(info_box, True, True, 0)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        if status == "block":
+            actions.pack_start(
+                self._action_button(
+                    "emblem-ok-symbolic",
+                    getattr(self.txt, "allow", "Allow"),
+                    self.on_allow_device,
+                    device.id,
+                ),
+                False,
+                False,
+                0,
+            )
+            actions.pack_start(
+                self._action_button(
+                    "emblem-default-symbolic",
+                    getattr(self.txt, "permanent_allow", "Permanently Allow"),
+                    self.on_permanent_allow_device,
+                    device.id,
+                    getattr(self.txt, "permanent_allow_tooltip", ""),
+                ),
+                False,
+                False,
+                0,
+            )
+        else:
+            actions.pack_start(
+                self._action_button(
+                    "action-unavailable-symbolic",
+                    getattr(self.txt, "block", "Block"),
+                    self.on_block_device,
+                    device.id,
+                ),
+                False,
+                False,
+                0,
+            )
+
+        box.pack_end(actions, False, False, 0)
+        row.add(box)
+        return row
+
+    @staticmethod
+    def _device_icon(name: str) -> str:
+        lowered = name.lower()
+        if "keyboard" in lowered:
+            return "input-keyboard-symbolic"
+        if "mouse" in lowered:
+            return "input-mouse-symbolic"
+        if "storage" in lowered or "disk" in lowered:
+            return "drive-harddisk-symbolic"
+        if "audio" in lowered or "headphone" in lowered:
+            return "audio-headphones-symbolic"
+        if "network" in lowered:
+            return "network-wired-symbolic"
+        if "printer" in lowered:
+            return "printer-symbolic"
+        if "camera" in lowered:
+            return "camera-web-symbolic"
+        return "drive-removable-media-symbolic"
+
+    def _action_button(
+        self,
+        icon_name: str,
+        label: str,
+        callback,
+        device_id: str,
+        tooltip: str = "",
+    ) -> Gtk.Button:
+        button = Gtk.Button()
+        content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        content.pack_start(
+            Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.SMALL_TOOLBAR),
+            False,
+            False,
+            0,
+        )
+        revealer = Gtk.Revealer()
+        revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT)
+        revealer.set_transition_duration(150)
+        revealer.add(Gtk.Label(label=label))
+        revealer.set_reveal_child(False)
+        content.pack_start(revealer, False, False, 0)
+        button.add(content)
+        button.set_tooltip_text(tooltip or label)
+        button.set_events(
+            Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
+        )
+        button.connect(
+            "enter-notify-event",
+            lambda *_: revealer.set_reveal_child(True),
+        )
+        button.connect(
+            "leave-notify-event",
+            lambda *_: revealer.set_reveal_child(False),
+        )
+        button.connect("clicked", callback, device_id)
+        return button
+
+    def _run_device_operation(self, operation, device_id: str, success_message: str) -> None:
+        if self._operation_running:
+            return
+        self._operation_running = True
+        self.status_label.set_markup(
+            f"<i>{_escape(getattr(self.txt, 'usbguard_working', 'Working…'))}</i>"
+        )
+
+        def worker() -> None:
+            success = operation(device_id, self.logging)
+            GLib.idle_add(self._finish_device_operation, success, success_message)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _finish_device_operation(self, success: bool, message: str):
+        if self._destroyed:
+            return False
+        self._operation_running = False
+        if success:
+            self.logging.log(LogLevel.Info, message)
+            self.refresh_devices()
+        else:
+            self.show_error(_escape(getattr(self.txt, "operation_failed", "Operation failed")))
+        return False
+
+    def on_allow_device(self, widget, device_id: str) -> None:
+        self._run_device_operation(
+            lambda value, logger: allow_device(value, logger, permanent=False),
+            device_id,
+            f"Temporarily allowed USB device {device_id}",
+        )
+
+    def on_permanent_allow_device(self, widget, device_id: str) -> None:
+        self._run_device_operation(
+            lambda value, logger: allow_device(value, logger, permanent=True),
+            device_id,
+            f"Permanently allowed USB device {device_id}",
+        )
+
+    def on_block_device(self, widget, device_id: str) -> None:
+        def operation(value: str, logger) -> bool:
+            success = block_device(value, logger, permanent=True)
+            if success:
+                self.hidden_devices.remove(value)
+            return success
+
+        self._run_device_operation(
+            operation,
+            device_id,
+            f"Permanently blocked USB device {device_id}",
+        )
+
+    def show_manage_dialog(self, widget) -> None:
+        try:
+            devices = list_devices(self.logging)
+        except USBGuardError as error:
+            self.show_error(f"{_escape(getattr(self.txt, 'policy_error', 'Failed to load devices'))}\n\n{_escape(error)}")
             return
 
-        # Add new devices (only non-hidden ones)
-        for line in visible_devices:
-            if not line.strip():
-                continue
+        missing = [
+            device_id
+            for device_id in self.hidden_devices
+            if not any(device.id == device_id for device in devices)
+        ]
+        for device_id in missing:
+            devices.append(USBDevice(device_id, "hidden", "hidden (disconnected)"))
 
-            parts = line.split()
-            if len(parts) < 3:
-                continue
+        if not devices:
+            self.show_error(_escape(getattr(self.txt, "no_devices", "No USB devices connected")))
+            return
 
-            device_id = parts[0].split(":")[0]
-            status = parts[1]
-            device_info = " ".join(parts[2:])
+        dialog = Gtk.Dialog(
+            title=getattr(self.txt, "usbguard_manage_title", "Manage Device Visibility"),
+            parent=self.get_toplevel(),
+            flags=Gtk.DialogFlags.MODAL,
+        )
+        dialog.add_button(
+            getattr(self.txt, "usbguard_done", "Done"), Gtk.ResponseType.OK
+        )
 
-            # Parse device info for display
-            try:
-                device_name = "Device name cannot be retrieved"
+        content = dialog.get_content_area()
+        content.set_spacing(10)
+        content.set_margin_start(10)
+        content.set_margin_end(10)
+        content.set_margin_top(10)
+        content.set_margin_bottom(10)
 
+        help_label = Gtk.Label(
+            label=getattr(
+                self.txt,
+                "usbguard_manage_help",
+                "Uncheck a device to hide it from the main list.",
+            )
+        )
+        help_label.set_xalign(0)
+        content.pack_start(help_label, False, False, 0)
 
-                name_start = device_info.find('name "')
-                if name_start != -1:
-                    name_end = device_info.find('"', name_start + 6)
-                    if name_end != -1:
-                        device_name = device_info[name_start+6:name_end].strip()
-                        if not device_name:  # If name is empty
-                            device_name = "Device name cannot be retrieved"
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        listbox = Gtk.ListBox()
+        listbox.set_selection_mode(Gtk.SelectionMode.NONE)
 
-                # get gud looking stuff
-                status_text = {
-                    "allow": "✅ Allowed",
-                    "block": "❌ Blocked",
-                    "reject": "🚫 Rejected"
-                }.get(status.lower(), f"({status})")
-
-                # Create formatted display text with device name as primary identifier
-                display_text = f"""
-<b>{device_name}</b>
-ID: {device_id}
-Status: {status_text}
-"""
-                if "serial=" in device_info:
-                    serial = device_info.split("serial=")[1].split()[0]
-                    display_text += f"Serial: {serial}\n"
-
-                # Add any additional info with proper line wrapping
-                display_text += f"\n<small>{device_info.replace(' ', '&#160;')}</small>"
-
-            except Exception as e:
-                display_text = f"{device_info} ({status})"
-                self.logging.log(LogLevel.Error, f"Failed to parse device info: {e}")
-
-            # Create device row with compact layout
+        for device in devices:
             row = Gtk.ListBoxRow()
-            row.set_margin_start(5)
-            row.set_margin_end(5)
-            row.set_margin_top(2)
-            row.set_margin_bottom(2)
-
-            # Main container box
             box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             box.set_margin_start(10)
             box.set_margin_end(10)
             box.set_margin_top(5)
             box.set_margin_bottom(5)
 
-            # Simple icon selection based on device name
-            icon_name = "drive-removable-media-symbolic"
-            if "keyboard" in device_name.lower():
-                icon_name = "input-keyboard-symbolic"
-            elif "mouse" in device_name.lower():
-                icon_name = "input-mouse-symbolic"
-            elif "storage" in device_name.lower() or "disk" in device_name.lower():
-                icon_name = "drive-harddisk-symbolic"
-            elif "audio" in device_name.lower() or "headphone" in device_name.lower():
-                icon_name = "audio-headphones-symbolic"
-            elif "network" in device_name.lower():
-                icon_name = "network-wired-symbolic"
-            elif "printer" in device_name.lower():
-                icon_name = "printer-symbolic"
-            elif "camera" in device_name.lower():
-                icon_name = "camera-web-symbolic"
+            check = Gtk.CheckButton()
+            check.set_active(not self.hidden_devices.contains(device.id))
+            check.connect(
+                "toggled",
+                lambda button, device_id=device.id: self.on_device_toggled(
+                    button, not button.get_active(), device_id
+                ),
+            )
+            box.pack_start(check, False, False, 0)
 
-            icon = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.SMALL_TOOLBAR)
-            icon.set_margin_end(10)
-            box.pack_start(icon, False, False, 0)
+            label = Gtk.Label(label=device.name)
+            label.set_halign(Gtk.Align.START)
+            box.pack_start(label, True, True, 0)
 
-            # Device info in vertical box
-            info_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-
-            # Device name and status
-            name_label = Gtk.Label()
-            name_label.set_markup(f"<b>{device_name}</b>")
-            name_label.set_halign(Gtk.Align.START)
-            name_label.set_xalign(0)
-            info_box.pack_start(name_label, False, False, 0)
-
-            # Status indicator
-            status_label = Gtk.Label()
-            status_label.set_markup({
-                "allow": f"<span foreground='green'>✓ {get_translations().allowed}</span>",
-                "block": f"<span foreground='red'>✗ {get_translations().blocked}</span>",
-                "reject": f"<span foreground='orange'>⚠ {get_translations().rejected}</span>"
-            }.get(status.lower(), status))
-            status_label.set_halign(Gtk.Align.START)
-            status_label.set_xalign(0)
-            info_box.pack_start(status_label, False, False, 0)
-
-            box.pack_start(info_box, True, True, 0)
-
-            # Action buttons with icons
-            btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
-
-            if status == "block":
-                # Temporary allow button with internal label animation
-                allow_btn = Gtk.Button()
-                allow_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
-                allow_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic", Gtk.IconSize.SMALL_TOOLBAR)
-                allow_btn_box.pack_start(allow_icon, False, False, 0)
-                allow_label = Gtk.Label(label=get_translations().allow)
-                allow_revealer = Gtk.Revealer()
-                allow_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT)
-                allow_revealer.set_transition_duration(150)
-                allow_revealer.add(allow_label)
-                allow_revealer.set_reveal_child(False)
-                allow_btn_box.pack_start(allow_revealer, False, False, 0)
-                allow_btn.add(allow_btn_box)
-                allow_btn.set_tooltip_text(get_translations().allow)
-                allow_btn.connect("clicked", self.on_allow_device, device_id)
-
-                allow_btn.set_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
-                allow_btn.connect("enter-notify-event", self.on_button_hover_enter, allow_revealer)
-                allow_btn.connect("leave-notify-event", self.on_button_hover_leave, allow_revealer)
-                btn_box.pack_start(allow_btn, False, False, 0)
-
-                # Permanent allow button with internal label animation
-                perm_allow_btn = Gtk.Button()
-                perm_allow_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
-                perm_allow_icon = Gtk.Image.new_from_icon_name("emblem-default-symbolic", Gtk.IconSize.SMALL_TOOLBAR)
-                perm_allow_btn_box.pack_start(perm_allow_icon, False, False, 0)
-                perm_allow_label = Gtk.Label(label=get_translations().permanent_allow)
-                perm_allow_revealer = Gtk.Revealer()
-                perm_allow_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT)
-                perm_allow_revealer.set_transition_duration(150)
-                perm_allow_revealer.add(perm_allow_label)
-                perm_allow_revealer.set_reveal_child(False)
-                perm_allow_btn_box.pack_start(perm_allow_revealer, False, False, 0)
-                perm_allow_btn.add(perm_allow_btn_box)
-                perm_allow_btn.set_tooltip_text(get_translations().permanent_allow_tooltip)
-                perm_allow_btn.connect("clicked", self.on_permanent_allow_device, device_id)
-
-                perm_allow_btn.set_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
-                perm_allow_btn.connect("enter-notify-event", self.on_button_hover_enter, perm_allow_revealer)
-                perm_allow_btn.connect("leave-notify-event", self.on_button_hover_leave, perm_allow_revealer)
-                btn_box.pack_start(perm_allow_btn, False, False, 0)
-            else:
-                # Block button with internal label animation
-                block_btn = Gtk.Button()
-                block_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
-                block_icon = Gtk.Image.new_from_icon_name("action-unavailable-symbolic", Gtk.IconSize.SMALL_TOOLBAR)
-                block_btn_box.pack_start(block_icon, False, False, 0)
-                block_label = Gtk.Label(label=get_translations().block)
-                block_revealer = Gtk.Revealer()
-                block_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT)
-                block_revealer.set_transition_duration(150)
-                block_revealer.add(block_label)
-                block_revealer.set_reveal_child(False)
-                block_btn_box.pack_start(block_revealer, False, False, 0)
-                block_btn.add(block_btn_box)
-                block_btn.set_tooltip_text(get_translations().block)
-                block_btn.connect("clicked", self.on_block_device, device_id)
-
-                block_btn.set_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
-                block_btn.connect("enter-notify-event", self.on_button_hover_enter, block_revealer)
-                block_btn.connect("leave-notify-event", self.on_button_hover_leave, block_revealer)
-                btn_box.pack_start(block_btn, False, False, 0)
-
-            box.pack_end(btn_box, False, False, 0)
             row.add(box)
-            self.device_list.add(row)
+            listbox.add(row)
 
-        self.device_list.show_all()
+        scrolled.add(listbox)
+        content.pack_start(scrolled, True, True, 0)
+        dialog.set_default_size(500, 400)
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+        self.refresh_devices()
 
-    def on_allow_device(self, widget, device_id):
-        try:
-            self.manual_operations.add(device_id)
-            # Temporary allow (won't persist after unplug/restart)
-            subprocess.run(["usbguard", "allow-device", device_id], check=True)
-
-            result = subprocess.run(["usbguard", "list-devices"],
-                                 stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE,
-                                 check=True)
-            devices = result.stdout.decode('utf-8').splitlines()
-            device_info = next((d for d in devices if d.startswith(device_id)), "")
-            device_name = self.get_device_name(device_info)
-
-            #subprocess.run([
-                #"notify-send",
-                #"-i", "emblem-ok-symbolic",
-                #f"Better Control",
-                #f"{device_name} has been temporarily allowed (will block after unplug)"
-            #])
-
-            self.refresh_devices(None)
-            self.manual_operations.discard(device_id)
-
-        except subprocess.CalledProcessError as e:
-            self.logging.log(LogLevel.Error, f"Failed to allow device: {e}")
-            self.show_error(get_translations().operation_failed)
-
-    def on_permanent_allow_device(self, widget, device_id):
-        """Handle permanently allowing a USB device by adding to policy"""
-        try:
-            self.manual_operations.add(device_id)
-
-            subprocess.run(["usbguard", "allow-device", "-p", device_id], check=True)
-
-            result = subprocess.run(["usbguard", "list-devices"],
-                                 stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE,
-                                 check=True)
-            devices = result.stdout.decode('utf-8').splitlines()
-            device_info = next((d for d in devices if d.startswith(device_id)), "")
-            device_name = self.get_device_name(device_info)
-
-            #subprocess.run([
-#                "notify-send",
-                #"-i", "emblem-default-symbolic",
-                #f"Better Control",
-                #f"{device_name} has been permanently allowed (added to policy)."
-            #])
-
-            self.refresh_devices(None)
-            self.manual_operations.discard(device_id)
-
-        except subprocess.CalledProcessError as e:
-            self.logging.log(LogLevel.Error, f"Failed to permanently allow device: {e}")
-            self.show_error(get_translations().operation_failed)
-
-    def on_block_device(self, widget, device_id):
-        try:
-            self.manual_operations.add(device_id)
-
-            # Block permanently with -p flag
-            subprocess.run(["usbguard", "block-device", "-p", device_id], check=True)
-
-            # Also remove from hidden devices if present
-            self.hidden_devices.remove(device_id)
-
-            # Get device info for notification
-            result = subprocess.run(["usbguard", "list-devices"],
-                                 stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE,
-                                 check=True)
-            devices = result.stdout.decode('utf-8').splitlines()
-            device_info = next((d for d in devices if d.startswith(device_id)), "")
-            device_name = self.get_device_name(device_info)
-
-            #subprocess.run([
-                #"notify-send",
-                #"-i", "action-unavailable-symbolic",
-                #f"Better Control",
-                #f"{device_name} has been permanently blocked"
-            #])
-
-            self.refresh_devices(None)
-            self.manual_operations.discard(device_id)
-
-        except subprocess.CalledProcessError as e:
-            self.logging.log(LogLevel.Error, f"Failed to block device: {e}")
-            self.show_error(get_translations().operation_failed)
-
-
-    def show_manage_dialog(self, widget):
-        """Show dialog to manage hidden devices"""
-        dialog = None
-        try:
-            # Get ALL devices (including hidden ones) for management dialog
-            result = subprocess.run(["usbguard", "list-devices"],
-                                 stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE,
-                                 check=True)
-            devices = result.stdout.decode('utf-8').splitlines()
-            # Also include any hidden devices that might be currently disconnected
-            for device_id in self.hidden_devices:
-                if not any(d.startswith(device_id) for d in devices):
-                    devices.append(f"{device_id}: hidden (disconnected)")
-
-            if not devices:
-                self.show_error("No USB devices found")
-                return
-
-            dialog = Gtk.Dialog(title="Manage Visibility Of Devices",
-                            parent=self.get_toplevel(),
-                            flags=Gtk.DialogFlags.MODAL)
-            dialog.add_button("Done", Gtk.ResponseType.OK)
-
-            header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-            header_box.set_margin_start(10)
-            header_box.set_margin_end(10)
-            header_box.set_margin_top(10)
-            header_box.set_margin_bottom(10)
-
-
-            icon = Gtk.Image.new_from_icon_name("preferences-other-symbolic", Gtk.IconSize.DIALOG)
-            header_box.pack_start(icon, False, False, 0)
-
-            title = Gtk.Label(label="<b>Manage Visibility Of Devices</b>")
-            title.set_use_markup(True)
-            header_box.pack_start(title, False, False, 0)
-
-            dialog.get_content_area().pack_start(header_box, False, False, 0)
-
-            spacer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-            spacer.set_size_request(-1, 10)  # height = 10px
-            dialog.get_content_area().pack_start(spacer, False, False, 0)
-
-
-            scrolled = Gtk.ScrolledWindow()
-            scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
-            # Create list box for devices
-            listbox = Gtk.ListBox()
-            listbox.set_selection_mode(Gtk.SelectionMode.NONE)
-
-            for device in devices:
-                if not device.strip():
-                    continue
-
-                device_id = device.split()[0].split(':')[0]
-                row = Gtk.ListBoxRow()
-                box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-                box.set_margin_start(10)
-                box.set_margin_end(10)
-                box.set_margin_top(5)
-                box.set_margin_bottom(5)
-
-                check = Gtk.CheckButton()
-                # Initialize as checked (hidden) so unchecking will hide
-                check.set_active(not self.hidden_devices.contains(device_id))
-                check.connect("toggled", lambda b, d=device_id: self.on_device_toggled(b, not b.get_active(), d))
-                box.pack_start(check, False, False, 0)
-
-                label = Gtk.Label(label=self.get_device_name(device))
-                label.set_halign(Gtk.Align.START)
-                box.pack_start(label, True, True, 0)
-
-                row.add(box)
-                listbox.add(row)
-
-            scrolled.add(listbox)
-            dialog.get_content_area().pack_start(scrolled, True, True, 0)
-            dialog.set_default_size(500, 400)
-            dialog.show_all()
-
-            response = dialog.run()
-            if response == Gtk.ResponseType.OK:
-                self.refresh_devices(None)
-
-        except subprocess.CalledProcessError as e:
-            error_msg = e.stderr.decode('utf-8') if e.stderr else str(e)
-            self.show_error(f"Failed to get device list:\n{error_msg}")
-        finally:
-            if dialog:
-                dialog.destroy()
-
-    def on_device_toggled(self, button, should_hide, device_id):
-        """Handle device checkbox toggles
-        Args:
-            button: The checkbox widget
-            should_hide: True if device should be hidden, False to show
-            device_id: The device ID to toggle
-        """
-        try:
-            if should_hide:
-                if self.hidden_devices.add(device_id):
-                    self.logging.log(LogLevel.Info, f"Hiding device: {device_id}")
-                else:
-                    self.logging.log(LogLevel.Error, f"Failed to hide device: {device_id}")
+    def on_device_toggled(self, button, should_hide: bool, device_id: str) -> None:
+        if should_hide:
+            if self.hidden_devices.add(device_id):
+                self.logging.log(LogLevel.Info, f"Hidden USB device {device_id}")
             else:
-                if self.hidden_devices.remove(device_id):
-                    self.logging.log(LogLevel.Info, f"Unhiding device: {device_id}")
-                else:
-                    self.logging.log(LogLevel.Error, f"Failed to unhide device: {device_id}")
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Error in device toggle handler: {e}")
+                self.logging.log(LogLevel.Error, f"Could not hide USB device {device_id}")
+        else:
+            if self.hidden_devices.remove(device_id):
+                self.logging.log(LogLevel.Info, f"Unhid USB device {device_id}")
+            else:
+                self.logging.log(LogLevel.Error, f"Could not unhide USB device {device_id}")
 
-    def show_policy_dialog(self, widget):
-        # Store current selection
-        current_selection = self.device_list.get_selected_row()
-
-        dialog = Gtk.Dialog(title="USBGuard Policy",
-                        parent=self.get_toplevel(),
-                        flags=Gtk.DialogFlags.MODAL)
-        dialog.add_button("Close", Gtk.ResponseType.CLOSE)
-
+    def show_policy_dialog(self, widget) -> None:
         try:
-            # Get policy with timeout
-            policy = subprocess.check_output(
-                ["usbguard", "list-rules"],
-                timeout=5
-            ).decode('utf-8').strip()
+            text = policy_text(self.logging)
+        except USBGuardError as error:
+            self.show_error(
+                f"{_escape(getattr(self.txt, 'policy_error', 'Failed to load policy'))}\n\n{_escape(error)}"
+            )
+            return
 
-            # Insert this block to show instructions if no rules exist
-            if not policy:
-                policy = (
-                    "⚠️⚠️ No USBGuard policy rules found ⚠️⚠️.\n\n"
-                    "please run this to generate policy rules\n\n"
-                    "sudo usbguard generate-policy > rules.conf\n"
-                    "sudo cp rules.conf /etc/usbguard/rules.conf\n"
-                    "sudo systemctl restart usbguard"
+        dialog = Gtk.Dialog(
+            title=getattr(self.txt, "usbguard_policy_title", "USBGuard Policy"),
+            parent=self.get_toplevel(),
+            flags=Gtk.DialogFlags.MODAL,
+        )
+        dialog.add_button(
+            getattr(self.txt, "usbguard_close", "Close"), Gtk.ResponseType.CLOSE
+        )
 
-                )
+        textview = Gtk.TextView()
+        textview.set_editable(False)
+        textview.set_cursor_visible(False)
+        textview.set_monospace(True)
+        textview.get_buffer().set_text(text)
 
-            # Create text view with monospace font
-            textview = Gtk.TextView()
-            textview.set_editable(False)
-            textview.set_cursor_visible(False)
-            textview.set_monospace(True)
-            textview.get_buffer().set_text(policy)
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scrolled.add(textview)
 
-            # Configure scrolling
-            scrolled = Gtk.ScrolledWindow()
-            scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-            scrolled.add(textview)
+        content = dialog.get_content_area()
+        content.pack_start(scrolled, True, True, 0)
+        content.set_margin_start(10)
+        content.set_margin_end(10)
+        content.set_margin_top(10)
+        content.set_margin_bottom(10)
+        dialog.set_default_size(600, 400)
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
 
-            # Add to dialog
-            content = dialog.get_content_area()
-            content.pack_start(scrolled, True, True, 0)
-            content.set_margin_start(10)
-            content.set_margin_end(10)
-            content.set_margin_top(10)
-            content.set_margin_bottom(10)
-
-            dialog.set_default_size(600, 400)
-            dialog.show_all()
-
-            # Run dialog and restore selection
-            dialog.run()
-            dialog.destroy()
-
-            if current_selection:
-                self.device_list.select_row(current_selection)
-
-        except subprocess.TimeoutExpired:
-            self.show_error("Policy retrieval timed out")
-        except subprocess.CalledProcessError as e:
-            error_msg = e.stderr.decode('utf-8') if e.stderr else str(e)
-            self.show_error(f"Failed to get policy:\n{error_msg}")
-            self.logging.log(LogLevel.Error, f"Policy error: {error_msg}")
-
-
-            # Create text view with monospace font
-            textview = Gtk.TextView()
-            textview.set_editable(False)
-            textview.set_cursor_visible(False)
-            textview.set_monospace(True)
-            textview.get_buffer().set_text(policy)
-
-            # Configure scrolling
-            scrolled = Gtk.ScrolledWindow()
-            scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-            scrolled.add(textview)
-
-            # Add to dialog
-            content = dialog.get_content_area()
-            content.pack_start(scrolled, True, True, 0)
-            content.set_margin_start(10)
-            content.set_margin_end(10)
-            content.set_margin_top(10)
-            content.set_margin_bottom(10)
-
-            dialog.set_default_size(600, 400)
-            dialog.show_all()
-
-            # Run dialog and restore selection
-            dialog.run()
-            dialog.destroy()
-
-            if current_selection:
-                self.device_list.select_row(current_selection)
-
-        except subprocess.TimeoutExpired:
-            self.show_error("Policy retrieval timed out")
-        except subprocess.CalledProcessError as e:
-            error_msg = e.stderr.decode('utf-8') if e.stderr else str(e)
-            self.show_error(f"Failed to get policy:\n{error_msg}")
-            self.logging.log(LogLevel.Error, f"Policy error: {error_msg}")
-
-
-
-    def show_error(self, message):
-        for child in self.device_list.get_children():
-            self.device_list.remove(child)
-
+    def show_error(self, message: str) -> None:
+        self._clear_list()
         label = Gtk.Label()
         label.set_markup(message)
         label.set_line_wrap(True)
@@ -797,231 +660,100 @@ Status: {status_text}
         label.set_margin_end(10)
         label.set_max_width_chars(80)
         label.set_track_visited_links(True)
-
         self.device_list.add(label)
         self.device_list.show_all()
 
-    def show_error_with_perm_button(self, message):
-        for child in self.device_list.get_children():
-            self.device_list.remove(child)
-
-        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        vbox.set_margin_top(10)
-        vbox.set_margin_bottom(10)
-        vbox.set_margin_start(10)
-        vbox.set_margin_end(10)
+    def show_error_with_permission_button(self) -> None:
+        self._clear_list()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(10)
+        box.set_margin_bottom(10)
+        box.set_margin_start(10)
+        box.set_margin_end(10)
 
         label = Gtk.Label()
-        label.set_markup(message)
+        label.set_markup(
+            "<b>USBGuard permission required</b>\n\n"
+            "Better Control needs access to the USBGuard IPC interface. "
+            "The bundled helper adds your user to the <tt>usbguard</tt> group "
+            "and updates the daemon configuration.\n\n"
+            "You will need to log out and back in afterwards."
+        )
         label.set_line_wrap(True)
         label.set_selectable(True)
         label.set_use_markup(True)
         label.set_halign(Gtk.Align.START)
-        label.set_valign(Gtk.Align.START)
         label.set_xalign(0)
-        label.set_yalign(0)
         label.set_max_width_chars(80)
-        label.set_track_visited_links(True)
+        box.pack_start(label, False, False, 0)
 
-        vbox.pack_start(label, False, False, 0)
+        button = Gtk.Button(
+            label=getattr(
+                self.txt, "usbguard_grant_permission", "Grant permission"
+            )
+        )
+        button.connect("clicked", self.on_grant_permissions)
+        box.pack_start(button, False, False, 0)
 
-        perm_button = Gtk.Button(label="Click here to give permission")
-        perm_button.connect("clicked", self.automate)
-        vbox.pack_start(perm_button, False, False, 0)
-
-        self.device_list.add(vbox)
+        self.device_list.add(box)
         self.device_list.show_all()
 
-    def automate(self, widget):
-        try:
-            subprocess.run([
-                "pkexec", "sh", "-c",
-                "curl -s https://raw.githubusercontent.com/quantumvoid0/better-control/refs/heads/main/src/utils/usbguard_permissions.sh | sh"
-            ], check=True)
-        except subprocess.CalledProcessError as e:
-            self.logging.log(LogLevel.Error, f"Failed to give permissions: {e}")
-
-    def get_device_name(self, device_info):
-        """Helper method to extract device name from info string"""
-        if not device_info:
-            return "Unknown Device"
-
-        # If we got just a device ID, try to get full info
-        if len(device_info.split()) == 1 and ':' in device_info:
-            try:
-                result = subprocess.run(["usbguard", "list-devices", device_info],
-                                     stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE,
-                                     check=True)
-                device_info = result.stdout.decode('utf-8').strip()
-            except subprocess.CalledProcessError:
-                pass
-
-        try:
-            parts = device_info.split()
-            if len(parts) < 3:
-                return "Unknown Device"
-
-            device_info = " ".join(parts[2:])
-            name_start = device_info.find('name "')
-            if name_start != -1:
-                name_end = device_info.find('"', name_start + 6)
-                if name_end != -1:
-                    device_name = device_info[name_start+6:name_end].strip()
-                    if device_name:  # Only return if name is not empty
-                        return device_name
-
-            # Fallback to device ID if name can't be determined
-            return parts[0].split(":")[0]
-
-        except Exception:
-            return "Unknown Device"
-
-    def check_device_changes(self, current_devices):
-        """Block new devices unless permanently allowed"""
-        current_set = set(device.strip() for device in current_devices.splitlines() if device.strip())
-
-        # Skip first refresh (initial device list)
-        if self.previous_devices is None:
-            self.previous_devices = current_set
+    def on_grant_permissions(self, widget) -> None:
+        if self._operation_running:
             return
+        self._operation_running = True
+        self.status_label.set_markup(
+            f"<i>{_escape(getattr(self.txt, 'usbguard_working', 'Working…'))}</i>"
+        )
 
-        # Handle reconnected devices
-        for device in current_set:
-            device_id = device.split()[0].split(":")[0]
-            if device_id in self.manual_operations:
-                # Skip recently modified devices
-                continue
+        def worker() -> None:
+            success = grant_permissions(self.logging)
+            GLib.idle_add(self._finish_permission_grant, success)
 
-        # Get permanent allow rules
-        try:
-            policy_check = subprocess.run(
-                ["usbguard", "list-rules"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=True
-            )
-            policy_rules = policy_check.stdout.decode('utf-8')
-        except subprocess.CalledProcessError:
-            policy_rules = ""
+        threading.Thread(target=worker, daemon=True).start()
 
-        # Handle new devices
-        for device in current_set - self.previous_devices:
-            device_id = device.split()[0].split(":")[0]
-            if device_id not in self.manual_operations:
-                # Check if device is in permanent allow policy
-                try:
-                    allow_check = subprocess.run(
-                        ["usbguard", "list-rules"],
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.PIPE,
-                        check=True
+    def _finish_permission_grant(self, success: bool):
+        if self._destroyed:
+            return False
+        self._operation_running = False
+        self.status_label.set_text("")
+        if success:
+            self.show_error(
+                _escape(
+                    getattr(
+                        self.txt,
+                        "usbguard_permission_granted",
+                        "Permission granted. Log out and back in to apply the group change.",
                     )
-                    allow_rules = allow_check.stdout.decode('utf-8')
-
-                    # Skip if device is permanently allowed
-                    if f"allow id {device_id}" in allow_rules.lower():
-                        continue
-
-                    # Block permanently if not allowed
-                    subprocess.run(["usbguard", "block-device", "-p", device_id], check=True)
-                    device_name = self.get_device_name(device)
-                    #subprocess.run([
-                        #"notify-send",
-                        #"-i", "action-unavailable-symbolic",
-                        ##f"{device_name} was permanently blocked"
-                    #])
-                    # Log the blocking
-                    self.logging.log(LogLevel.Info, f"Permanently blocked device {device_id} ({device_name})")
-                except subprocess.CalledProcessError as e:
-                    self.logging.log(LogLevel.Error, f"Failed to block device {device_id}: {e}")
-                    # Retry blocking if first attempt failed
-                    try:
-                        subprocess.run(["usbguard", "block-device", device_id], check=True)
-                    except subprocess.CalledProcessError as e:
-                        self.logging.log(LogLevel.Error, f"Failed to block device {device_id} on retry: {e}")
-
-        # Removed devices
-        for device in self.previous_devices - current_set:
-            device_id = device.split()[0].split(":")[0]
-            if device_id not in self.manual_operations:
-                device_name = self.get_device_name(device)
-
-        self.previous_devices = current_set
-
-    def check_service_status(self):
-        """Check and update USBGuard service status"""
-        try:
-            output = subprocess.check_output(["systemctl", "is-active", "usbguard"]).decode('utf-8').strip()
-            is_active = output == "active"
-
-            # Temporarily block signal so we don’t trigger on_power_switched
-            self.power_switch.handler_block_by_func(self.on_power_switched)
-            self.power_switch.set_active(is_active)
-            self.power_switch.handler_unblock_by_func(self.on_power_switched)
-
-            self.status_indicator.set_markup(
-                f"<span foreground='{'green' if is_active else 'red'}'>"
-                f"{'● Active' if is_active else '○ Inactive'}"
-                f"</span>"
+                )
             )
-        except subprocess.CalledProcessError:
-            self.power_switch.handler_block_by_func(self.on_power_switched)
-            self.power_switch.set_active(False)
-            self.power_switch.handler_unblock_by_func(self.on_power_switched)
-
-            self.status_indicator.set_markup("<span foreground='red'>○ Service Error</span>")
-
-    def on_power_switched(self, switch, gparam):
-        """Handle USBGuard service power switch changes"""
-        try:
-            if switch.get_active():
-                subprocess.run(["pkexec", "systemctl", "start", "usbguard"], check=True)
-            else:
-                subprocess.run(["pkexec", "systemctl", "stop", "usbguard"], check=True)
-            GLib.timeout_add(500, self.check_service_status)
-        except subprocess.CalledProcessError as e:
-            self.logging.log(LogLevel.Error, f"Failed to change USBGuard service state: {e}")
-            self.check_service_status()
-
-
-    def reset_refresh_button(self, button):
-        """Reset refresh button after operation"""
-        button.set_image(Gtk.Image.new_from_icon_name(
-            "view-refresh-symbolic",
-            Gtk.IconSize.BUTTON
-        ))
+        else:
+            self.show_error_with_permission_button()
         return False
 
-    def on_button_hover_enter(self, widget, event, revealer):
-        """Handle button hover enter event"""
-        alloc = widget.get_allocation()
-        if (0 <= event.x <= alloc.width and
-            0 <= event.y <= alloc.height):
-            revealer.set_reveal_child(True)
+    def on_power_switched(self, switch, gparam) -> None:
+        if self._service_busy:
+            return
+        running = switch.get_active()
+        self._service_busy = True
+        switch.set_sensitive(False)
+
+        def worker() -> None:
+            success = set_service_running(running, self.logging)
+            GLib.idle_add(self._finish_service_change, success)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _finish_service_change(self, success: bool):
+        if self._destroyed:
+            return False
+        self._service_busy = False
+        self.power_switch.set_sensitive(True)
+        if not success:
+            self.logging.log(LogLevel.Error, "Could not change USBGuard service state")
+        self.refresh_devices()
         return False
 
-    def on_button_hover_leave(self, widget, event, revealer):
-        """Handle button hover leave event"""
-        alloc = widget.get_allocation()
-        if not (0 <= event.x <= alloc.width and
-               0 <= event.y <= alloc.height):
-            revealer.set_reveal_child(False)
-        return False
-
-    def on_destroy(self, widget):
-        self.refresh_thread_running = False
-
-    def on_refresh_enter(self, widget, event):
-        alloc = widget.get_allocation()
-        if (0 <= event.x <= alloc.width and
-            0 <= event.y <= alloc.height):
-            self.refresh_revealer.set_reveal_child(True)
-        return False
-
-    def on_refresh_leave(self, widget, event):
-        alloc = widget.get_allocation()
-        if not (0 <= event.x <= alloc.width and
-               0 <= event.y <= alloc.height):
-            self.refresh_revealer.set_reveal_child(False)
-        return False
+    def _clear_list(self) -> None:
+        for child in self.device_list.get_children():
+            self.device_list.remove(child)

@@ -4,12 +4,16 @@ import gi
 
 from better_control.core.translations import English, Spanish  # type: ignore
 gi.require_version('Gtk', '3.0')
-import subprocess
-import os
 import threading
 from datetime import datetime
-from gi.repository import Gtk, GLib,Gdk  # type: ignore
+from gi.repository import Gtk, GLib, Gdk  # type: ignore
 from better_control.core.logger import LogLevel, Logger
+from better_control.services.battery import (
+    Battery,
+    current_power_profile,
+    read_batteries,
+    set_power_profile,
+)
 
 
 class BatteryTab(Gtk.Box):
@@ -34,42 +38,21 @@ class BatteryTab(Gtk.Box):
         for mode in self.power_modes.keys():
             self.power_mode_dropdown.append_text(mode)
 
-        # Get saved mode from settings
-        saved_mode = ''
-        try:
-            # Get current power plan using powerprofilesctl
-            result = subprocess.run(
-                "powerprofilesctl get", shell=True, capture_output=True, text=True
-            )
-            if result.returncode == 0:
-                current_plan = result.stdout.strip()
-
-                plan_mapping = {
-                    "power-saver": "Power Saving",
-                    "balanced": "Balanced",
-                    "performance": "Performance",
-                }
-                if current_plan in plan_mapping:
-                    saved_mode = current_plan
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Failed to get current power plan: {e}")
-
+        current_profile = current_power_profile(self.logging)
         matching_label = next(
-            (label for label, value in self.power_modes.items() if value == saved_mode),
+            (label for label, value in self.power_modes.items() if value == current_profile),
             self.txt.battery_balanced,
         )
-        if matching_label:
-            self.power_mode_dropdown.set_active(
-                list(self.power_modes.keys()).index(matching_label)
-            )
+        labels = list(self.power_modes)
+        if matching_label in labels:
+            self.power_mode_dropdown.set_active(labels.index(matching_label))
         else:
             self.logging.log(
                 LogLevel.Warn,
-                f"Unknown power mode '{saved_mode}', defaulting to Balanced",
+                f"Unknown power mode '{current_profile}', defaulting to Balanced",
             )
-            self.power_mode_dropdown.set_active(
-                list(self.power_modes.keys()).index("Balanced")
-            )
+            fallback = self.txt.battery_balanced
+            self.power_mode_dropdown.set_active(labels.index(fallback) if fallback in labels else 0)
 
         # Add dropdown to the UI
         self.dropdown_box.pack_start(self.power_mode_dropdown, True, True, 0)
@@ -103,117 +86,35 @@ class BatteryTab(Gtk.Box):
             # Disable dropdown while processing
             self.power_mode_dropdown.set_sensitive(False)
 
-            # Create and start thread for async operation
             def run_power_change():
-                try:
-                    command = f"powerprofilesctl set {mode_value}"
-                    result = subprocess.run(
-                        command, shell=True, capture_output=True, text=True
-                    )
+                success = set_power_profile(mode_value, self.logging)
 
-                    # Use GLib.idle_add to update UI from the main thread
-                    def update_ui():
-                        self.power_mode_dropdown.set_sensitive(True)
-
-                        if result.returncode != 0:
-                            error_message = "powerprofilesctl is missing. Please check our GitHub page to see all dependencies and install them."
-                            self.logging.log(LogLevel.Error, error_message)
-                            if self.parent:
-                                self.parent.show_error_dialog(error_message)
-                        else:
-                            self.logging.log(
-                                LogLevel.Info,
-                                f"Power mode changed to: {selected_mode} ({mode_value})",
-                            )
-                            # Refresh the UI to update button styles
-                            self.refresh_battery_info()
-                        return False
-
-                    GLib.idle_add(update_ui)
-
-                except Exception as e:
-                    def handle_error(e=e):  # Capture the exception in the closure
-                        self.power_mode_dropdown.set_sensitive(True)
-                        error_message = f"Failed to set power mode: {e}"
+                def update_ui():
+                    self.power_mode_dropdown.set_sensitive(True)
+                    if success:
+                        self.logging.log(
+                            LogLevel.Info,
+                            f"Power mode changed to: {selected_mode} ({mode_value})",
+                        )
+                        self.refresh_battery_info()
+                    else:
+                        error_message = "Could not set the power profile. Is power-profiles-daemon installed?"
                         self.logging.log(LogLevel.Error, error_message)
                         if self.parent:
                             self.parent.show_error_dialog(error_message)
-                        return False
+                    return False
 
-                    GLib.idle_add(handle_error)
+                GLib.idle_add(update_ui)
 
-            # Start the thread
-            thread = threading.Thread(target=run_power_change, daemon=True)
-            thread.start()
+            threading.Thread(target=run_power_change, daemon=True).start()
 
-    def get_battery_devices(self):
-        """Get list of battery devices from UPower."""
-        devices = []
-        try:
-            # List all UPower devices
-            result = subprocess.run(
-                "upower -e", shell=True, capture_output=True, text=True
-            )
-            if result.returncode == 0:
-                for line in result.stdout.strip().split("\n"):
-                    # Only include battery devices
-                    if "battery" in line.lower():
-                        devices.append(line)
-            return devices
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Failed to get UPower devices: {e}")
-            return []
-
-    def parse_upower_output(self, output):
-        """Parse the output of upower -i command into a dict."""
-        info = {}
-
-        for line in output.split("\n"):
-            line = line.strip()
-            if not line:
-                continue
-
-            # Check if this is a main property line (contains a colon)
-            if ":" in line:
-                key, value = line.split(":", 1)
-                key = key.strip()
-                value = value.strip()
-
-                # Skip empty values
-                if not value:
-                    continue
-
-                # Map UPower keys to more user-friendly labels
-                key_mapping = {
-                    "vendor": "Manufacturer",
-                    "model": "Model",
-                    "state": "State",
-                    "warning-level": "Warning Level",
-                    "energy": "Energy",
-                    "energy-empty": "Energy Empty",
-                    "energy-full": "Energy Full",
-                    "energy-full-design": "Energy Full Design",
-                    "energy-rate": "Energy Rate",
-                    "voltage": "Voltage",
-                    "time to empty": "Time to Empty",
-                    "time to full": "Time to Full",
-                    "percentage": "Charge",
-                    "capacity": "Capacity",
-                    "technology": "Technology",
-                }
-
-                display_key = key_mapping.get(key, key.capitalize())
-                info[display_key] = value
-
-        return info
-
-    def create_battery_card(self, battery_info, device_path):
+    def create_battery_card(self, battery: Battery):
         """Create a modern card-style widget for battery information."""
-        # Extract basic info first to reduce complexity
-        charge_percentage = self._get_charge_percentage(battery_info)
-        state_text = battery_info.get("State", "Unknown")
+        battery_info = battery.fields
+        charge_percentage = battery.percentage
+        state_text = battery.state
         icon_name = self._get_battery_icon(charge_percentage, state_text)
-        title = self._get_battery_title(battery_info, device_path)
+        title = battery.title
 
         # Main card container
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -239,7 +140,7 @@ class BatteryTab(Gtk.Box):
         expander.set_label_widget(header_box)
 
         # Set expander state based on previous state
-        device_id = os.path.basename(device_path)
+        device_id = battery.device_id
         expander.set_expanded(self.expanded_batteries.get(device_id, False))
 
         expander.set_margin_top(10)
@@ -339,7 +240,7 @@ class BatteryTab(Gtk.Box):
         def on_expander_toggled(widget, param):
             is_expanded = widget.get_expanded()
             # Store expanded state for this device
-            device_id = os.path.basename(device_path)
+            device_id = battery.device_id
             self.expanded_batteries[device_id] = is_expanded
 
             if is_expanded:
@@ -353,16 +254,6 @@ class BatteryTab(Gtk.Box):
         card.pack_start(expander, True, True, 0)
 
         return card
-
-    def _get_charge_percentage(self, battery_info):
-        """Extract charge percentage from battery info."""
-        if "Charge" in battery_info:
-            try:
-                charge_text = battery_info["Charge"]
-                return int(charge_text.split("%")[0])
-            except (ValueError, IndexError):
-                pass
-        return 0
 
     def _get_battery_icon(self, charge_percentage, state_text):
         """Get appropriate battery icon based on charge and state."""
@@ -378,12 +269,6 @@ class BatteryTab(Gtk.Box):
             icon_name = "battery-good-charging-symbolic"
 
         return icon_name
-
-    def _get_battery_title(self, battery_info, device_path):
-        """Generate title for battery card."""
-        if "Model" in battery_info:
-            return battery_info["Model"]
-        return f"Battery {os.path.basename(device_path)}"
 
     def add_info_tab(self, notebook, title, battery_info, fields):
         """Add a tab with styled grid of battery information."""
@@ -486,10 +371,9 @@ class BatteryTab(Gtk.Box):
         separator = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         self.content_box.pack_start(separator, False, False, 0)
 
-        # Get battery devices
-        battery_devices = self.get_battery_devices()
+        batteries = read_batteries(self.logging)
 
-        if not battery_devices:
+        if not batteries:
             # Create styled "no battery" message
             no_battery_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
             no_battery_box.set_halign(Gtk.Align.CENTER)
@@ -521,26 +405,9 @@ class BatteryTab(Gtk.Box):
             batteries_title.set_margin_bottom(5)
             batteries_container.pack_start(batteries_title, False, False, 0)
 
-            # Process each battery
-            for device_path in battery_devices:
-                try:
-                    # Run upower command for this battery
-                    result = subprocess.run(
-                        f"upower -i {device_path}",
-                        shell=True,
-                        capture_output=True,
-                        text=True,
-                    )
-                    if result.returncode == 0:
-                        battery_info = self.parse_upower_output(result.stdout)
-
-                        # Create a styled card for this battery
-                        battery_card = self.create_battery_card(battery_info, device_path)
-                        batteries_container.pack_start(battery_card, False, False, 0)
-                except Exception as e:
-                    self.logging.log(
-                        LogLevel.Error, f"Error processing battery {device_path}: {e}"
-                    )
+            for battery in batteries:
+                battery_card = self.create_battery_card(battery)
+                batteries_container.pack_start(battery_card, False, False, 0)
 
             # Add battery container to the main content
             self.content_box.pack_start(batteries_container, False, False, 0)

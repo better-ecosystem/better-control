@@ -15,6 +15,12 @@ class English:
     """English language translation, also the fallback for every language."""
 
     def __init__(self):
+        # confirmation dialogs
+        self.power_confirm_title = "Confirm action"
+        self.power_confirm_message = "Are you sure you want to {action}?"
+        self.power_confirm_cancel = "Cancel"
+        self.power_confirm_ok = "Confirm"
+
         # app description
         self.msg_desc = "A sleek GTK-themed control panel for Linux."
 
@@ -75,6 +81,20 @@ class English:
         self.policy_error = "Failed to load policy"
         self.permanent_allow = "Permanently Allow"
         self.permanent_allow_tooltip = "Permanently allow this device (adds to policy)"
+        self.usbguard_active = "Active"
+        self.usbguard_inactive = "Inactive"
+        self.usbguard_refresh = "Refresh"
+        self.usbguard_working = "Working…"
+        self.usbguard_manage = "Manage Devices"
+        self.usbguard_manage_title = "Manage Device Visibility"
+        self.usbguard_manage_help = "Uncheck a device to hide it from the main list."
+        self.usbguard_done = "Done"
+        self.usbguard_policy_title = "USBGuard Policy"
+        self.usbguard_close = "Close"
+        self.usbguard_grant_permission = "Grant permission"
+        self.usbguard_permission_granted = (
+            "Permission granted. Log out and back in to apply the group change."
+        )
         self.msg_tab_battery = "Battery"
         self.msg_tab_bluetooth = "Bluetooth"
         self.msg_tab_display = "Display"
@@ -227,6 +247,22 @@ class Russian(English):
 
     def __init__(self):
         super().__init__()
+        self.usbguard_active = 'Активен'
+        self.usbguard_inactive = 'Неактивен'
+        self.usbguard_refresh = 'Обновить'
+        self.usbguard_working = 'Выполняется…'
+        self.usbguard_manage = 'Управление устройствами'
+        self.usbguard_manage_title = 'Видимость устройств'
+        self.usbguard_manage_help = 'Снимите флажок, чтобы скрыть устройство из основного списка.'
+        self.usbguard_done = 'Готово'
+        self.usbguard_policy_title = 'Политика USBGuard'
+        self.usbguard_close = 'Закрыть'
+        self.usbguard_grant_permission = 'Выдать разрешение'
+        self.usbguard_permission_granted = 'Разрешение выдано. Выйдите и войдите снова, чтобы применить изменения группы.'
+        self.power_confirm_title = 'Подтвердите действие'
+        self.power_confirm_message = 'Вы уверены, что хотите {action}?'
+        self.power_confirm_cancel = 'Отмена'
+        self.power_confirm_ok = 'Подтвердить'
         self.bluetooth_forget_failed = 'Не удалось разорвать сопряжение'
         self.forget = 'Разорвать сопряжение'
         self.forget_in_progress = 'Идёт разрыв сопряжения...'
@@ -440,6 +476,22 @@ class German(English):
 
     def __init__(self):
         super().__init__()
+        self.usbguard_active = 'Aktiv'
+        self.usbguard_inactive = 'Inaktiv'
+        self.usbguard_refresh = 'Aktualisieren'
+        self.usbguard_working = 'Wird ausgeführt…'
+        self.usbguard_manage = 'Geräte verwalten'
+        self.usbguard_manage_title = 'Gerätesichtbarkeit verwalten'
+        self.usbguard_manage_help = 'Deaktivieren Sie ein Gerät, um es aus der Hauptliste auszublenden.'
+        self.usbguard_done = 'Fertig'
+        self.usbguard_policy_title = 'USBGuard-Richtlinie'
+        self.usbguard_close = 'Schließen'
+        self.usbguard_grant_permission = 'Berechtigung erteilen'
+        self.usbguard_permission_granted = 'Berechtigung erteilt. Melden Sie sich ab und wieder an, um die Gruppenänderung anzuwenden.'
+        self.power_confirm_title = 'Aktion bestätigen'
+        self.power_confirm_message = 'Möchten Sie wirklich {action}?'
+        self.power_confirm_cancel = 'Abbrechen'
+        self.power_confirm_ok = 'Bestätigen'
         self.bluetooth_forget_failed = 'Gerät konnte nicht entfernt werden'
         self.forget = 'Gerät entfernen'
         self.forget_in_progress = 'Gerät wird entfernt...'
@@ -648,6 +700,22 @@ class Italian(English):
 
     def __init__(self):
         super().__init__()
+        self.usbguard_active = 'Attivo'
+        self.usbguard_inactive = 'Inattivo'
+        self.usbguard_refresh = 'Aggiorna'
+        self.usbguard_working = 'In corso…'
+        self.usbguard_manage = 'Gestisci dispositivi'
+        self.usbguard_manage_title = 'Gestisci visibilità dispositivi'
+        self.usbguard_manage_help = "Deseleziona un dispositivo per nasconderlo dall'elenco principale."
+        self.usbguard_done = 'Fatto'
+        self.usbguard_policy_title = 'Policy di USBGuard'
+        self.usbguard_close = 'Chiudi'
+        self.usbguard_grant_permission = 'Concedi permesso'
+        self.usbguard_permission_granted = 'Permesso concesso. Esci e rientra per applicare la modifica al gruppo.'
+        self.power_confirm_title = 'Conferma azione'
+        self.power_confirm_message = 'Sei sicuro di voler {action}?'
+        self.power_confirm_cancel = 'Annulla'
+        self.power_confirm_ok = 'Conferma'
         self.bluetooth_forget_failed = 'Impossibile dimenticare il dispositivo'
         self.forget = 'Dimentica'
         self.forget_in_progress = 'Dimenticando...'
@@ -856,6 +924,22 @@ class Spanish(English):
 
     def __init__(self):
         super().__init__()
+        self.usbguard_active = 'Activo'
+        self.usbguard_inactive = 'Inactivo'
+        self.usbguard_refresh = 'Actualizar'
+        self.usbguard_working = 'Trabajando…'
+        self.usbguard_manage = 'Gestionar dispositivos'
+        self.usbguard_manage_title = 'Gestionar visibilidad de dispositivos'
+        self.usbguard_manage_help = 'Desmarca un dispositivo para ocultarlo de la lista principal.'
+        self.usbguard_done = 'Hecho'
+        self.usbguard_policy_title = 'Política de USBGuard'
+        self.usbguard_close = 'Cerrar'
+        self.usbguard_grant_permission = 'Conceder permiso'
+        self.usbguard_permission_granted = 'Permiso concedido. Cierra sesión y vuelve a entrar para aplicar el cambio de grupo.'
+        self.power_confirm_title = 'Confirmar acción'
+        self.power_confirm_message = '¿Seguro que quieres {action}?'
+        self.power_confirm_cancel = 'Cancelar'
+        self.power_confirm_ok = 'Confirmar'
         self.allowed = 'Permitido'
         self.blocked = 'Bloqueado'
         self.rejected = 'Rechazado'
@@ -1061,6 +1145,22 @@ class Portuguese(English):
 
     def __init__(self):
         super().__init__()
+        self.usbguard_active = 'Ativo'
+        self.usbguard_inactive = 'Inativo'
+        self.usbguard_refresh = 'Atualizar'
+        self.usbguard_working = 'Processando…'
+        self.usbguard_manage = 'Gerenciar dispositivos'
+        self.usbguard_manage_title = 'Gerenciar visibilidade de dispositivos'
+        self.usbguard_manage_help = 'Desmarque um dispositivo para ocultá-lo da lista principal.'
+        self.usbguard_done = 'Concluído'
+        self.usbguard_policy_title = 'Política do USBGuard'
+        self.usbguard_close = 'Fechar'
+        self.usbguard_grant_permission = 'Conceder permissão'
+        self.usbguard_permission_granted = 'Permissão concedida. Saia e entre novamente para aplicar a alteração de grupo.'
+        self.power_confirm_title = 'Confirmar ação'
+        self.power_confirm_message = 'Tem certeza de que deseja {action}?'
+        self.power_confirm_cancel = 'Cancelar'
+        self.power_confirm_ok = 'Confirmar'
         self.allowed = 'Permitido'
         self.blocked = 'Bloqueado'
         self.rejected = 'Rejeitado'
@@ -1266,6 +1366,22 @@ class French(English):
 
     def __init__(self):
         super().__init__()
+        self.usbguard_active = 'Actif'
+        self.usbguard_inactive = 'Inactif'
+        self.usbguard_refresh = 'Actualiser'
+        self.usbguard_working = 'En cours…'
+        self.usbguard_manage = 'Gérer les appareils'
+        self.usbguard_manage_title = 'Gérer la visibilité des appareils'
+        self.usbguard_manage_help = 'Décochez un appareil pour le masquer de la liste principale.'
+        self.usbguard_done = 'Terminé'
+        self.usbguard_policy_title = 'Stratégie USBGuard'
+        self.usbguard_close = 'Fermer'
+        self.usbguard_grant_permission = "Accorder l'autorisation"
+        self.usbguard_permission_granted = 'Autorisation accordée. Déconnectez-vous puis reconnectez-vous pour appliquer le changement de groupe.'
+        self.power_confirm_title = "Confirmer l'action"
+        self.power_confirm_message = 'Voulez-vous vraiment {action} ?'
+        self.power_confirm_cancel = 'Annuler'
+        self.power_confirm_ok = 'Confirmer'
         self.allowed = 'Autorisé'
         self.blocked = 'Bloqué'
         self.rejected = 'Rejeté'
@@ -1471,6 +1587,22 @@ class Indonesian(English):
 
     def __init__(self):
         super().__init__()
+        self.usbguard_active = 'Aktif'
+        self.usbguard_inactive = 'Tidak aktif'
+        self.usbguard_refresh = 'Muat ulang'
+        self.usbguard_working = 'Memproses…'
+        self.usbguard_manage = 'Kelola perangkat'
+        self.usbguard_manage_title = 'Kelola visibilitas perangkat'
+        self.usbguard_manage_help = 'Hapus centang perangkat untuk menyembunyikannya dari daftar utama.'
+        self.usbguard_done = 'Selesai'
+        self.usbguard_policy_title = 'Kebijakan USBGuard'
+        self.usbguard_close = 'Tutup'
+        self.usbguard_grant_permission = 'Berikan izin'
+        self.usbguard_permission_granted = 'Izin diberikan. Keluar dan masuk kembali untuk menerapkan perubahan grup.'
+        self.power_confirm_title = 'Konfirmasi tindakan'
+        self.power_confirm_message = 'Apakah Anda yakin ingin {action}?'
+        self.power_confirm_cancel = 'Batal'
+        self.power_confirm_ok = 'Konfirmasi'
         self.allowed = 'Diizinkan'
         self.blocked = 'Diblokir'
         self.rejected = 'Ditolak'
@@ -1676,6 +1808,22 @@ class Turkish(English):
 
     def __init__(self):
         super().__init__()
+        self.usbguard_active = 'Etkin'
+        self.usbguard_inactive = 'Etkin değil'
+        self.usbguard_refresh = 'Yenile'
+        self.usbguard_working = 'İşleniyor…'
+        self.usbguard_manage = 'Cihazları yönet'
+        self.usbguard_manage_title = 'Cihaz görünürlüğünü yönet'
+        self.usbguard_manage_help = 'Bir cihazı ana listeden gizlemek için işaretini kaldırın.'
+        self.usbguard_done = 'Tamam'
+        self.usbguard_policy_title = 'USBGuard ilkesi'
+        self.usbguard_close = 'Kapat'
+        self.usbguard_grant_permission = 'İzin ver'
+        self.usbguard_permission_granted = 'İzin verildi. Grup değişikliğini uygulamak için oturumu kapatıp yeniden açın.'
+        self.power_confirm_title = 'İşlemi onayla'
+        self.power_confirm_message = '{action} işlemini yapmak istediğinizden emin misiniz?'
+        self.power_confirm_cancel = 'İptal'
+        self.power_confirm_ok = 'Onayla'
         self.bluetooth_forget_failed = 'Cihaz unutulamadı'
         self.forget = 'Unut'
         self.forget_in_progress = 'Unutuluyor...'

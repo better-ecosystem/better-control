@@ -196,6 +196,7 @@ class SettingsTab(Gtk.Box):
 
         vertical_tabs_row.pack_end(vertical_tabs_switch_box, False, False, 0)
 
+        self.vertical_tabs_row = vertical_tabs_row
         self.tab_section.pack_start(vertical_tabs_row, False, False, 0)
 
         # Add vertical tabs icon-only toggle
@@ -222,6 +223,7 @@ class SettingsTab(Gtk.Box):
 
         vertical_tabs_icon_only_row.pack_end(vertical_tabs_icon_only_switch_box, False, False, 0)
 
+        self.vertical_tabs_icon_only_row = vertical_tabs_icon_only_row
         self.tab_section.pack_start(vertical_tabs_icon_only_row, False, False, 0)
 
         tab_icon = Gtk.Image.new_from_icon_name("preferences-system-symbolic", Gtk.IconSize.MENU)
@@ -294,16 +296,23 @@ class SettingsTab(Gtk.Box):
         self.settings["tab_order"] = tab_order
         save_settings(self.settings, self.logging)
 
-        for row in self.tab_section.get_children():
-            if isinstance(row, Gtk.Box) and row != self.tab_section.get_children()[0]:
-                self.tab_section.remove(row)
+        children = self.tab_section.get_children()
+        for row in children[1:]:
+            self.tab_section.remove(row)
 
         for tab_name in tab_order:
-            if tab_name in self.tab_rows:
-                self.tab_rows[tab_name].set_hexpand(True)
-                self.tab_rows[tab_name].set_margin_top(4)
-                self.tab_rows[tab_name].set_margin_bottom(4)
-                self.tab_section.pack_start(self.tab_rows[tab_name], False, False, 2)
+            row = self.tab_rows.get(tab_name)
+            if row is not None:
+                row.set_hexpand(True)
+                row.set_margin_top(4)
+                row.set_margin_bottom(4)
+                self.tab_section.pack_start(row, False, False, 2)
+
+        for attribute in ("vertical_tabs_row", "vertical_tabs_icon_only_row"):
+            row = getattr(self, attribute, None)
+            if row is not None and row.get_parent() is None:
+                self.tab_section.pack_start(row, False, False, 0)
+        self.tab_section.show_all()
 
     def on_tab_visibility_changed(self, switch, gparam, tab_name):
         active = switch.get_active()

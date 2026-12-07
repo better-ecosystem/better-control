@@ -15,8 +15,19 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-# Determine invoking user
-USER_NAME="${SUDO_USER:-$(logname)}"
+# Determine invoking user (pkexec, sudo, and plain root all supported)
+if [ -n "${PKEXEC_UID:-}" ]; then
+    USER_NAME="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)"
+elif [ -n "${SUDO_USER:-}" ]; then
+    USER_NAME="$SUDO_USER"
+else
+    USER_NAME="$(logname 2>/dev/null || id -un)"
+fi
+
+if [ -z "$USER_NAME" ] || [ "$USER_NAME" = "root" ]; then
+    echo "Could not determine the invoking user. Run this script through Better Control or with sudo." >&2
+    exit 1
+fi
 echo "Configuring USBGuard for user: $USER_NAME"
 
 # Create usbguard group if it doesn't exist
@@ -49,6 +60,10 @@ fi
 
 # Modify usbguard-daemon.conf safely
 CONF_FILE="/etc/usbguard/usbguard-daemon.conf"
+if [ ! -f "$CONF_FILE" ]; then
+    echo "USBGuard configuration not found at $CONF_FILE" >&2
+    exit 1
+fi
 
 modify_conf_entry() {
     local key="$1"

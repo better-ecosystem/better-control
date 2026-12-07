@@ -5,14 +5,14 @@ import gi
 
 from better_control.core.translations import Translation  # type: ignore
 gi.require_version('Gtk', '3.0')
-import glob
-import os
-from pathlib import Path
 from gi.repository import Gtk, GLib, Gdk, Pango # type: ignore
 from better_control.core.logger import LogLevel, Logger
-from better_control.services.hyprland import get_hyprland_startup_apps, toggle_hyprland_startup
-from better_control.services.globals import get_current_session
-from better_control.services.swaywm import get_sway_startup_apps, toggle_sway_startup
+from better_control.services.autostart import (
+    StartupApp,
+    discover_startup_apps,
+    set_startup_enabled,
+)
+from better_control.core.session import get_current_session
 
 class AutostartTab(Gtk.Box):
     """Autostart settings tab"""
@@ -26,6 +26,8 @@ class AutostartTab(Gtk.Box):
                 self.update_timeout_id = None
                 self.update_interval = 100  # in ms
                 self.is_visible = False
+                self._refresh_running = False
+                self._refresh_timer = None
 
                 # Set margins to match other tabs
                 self.set_margin_start(15)
@@ -34,10 +36,6 @@ class AutostartTab(Gtk.Box):
                 self.set_margin_bottom(15)
                 self.set_hexpand(True)
                 self.set_vexpand(True)
-
-                hypr_apps = get_hyprland_startup_apps()
-                if not hypr_apps:
-                    logging.log(LogLevel.Warn, "failed to get hyprland config")
 
                 # Create header box with title
                 header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -196,10 +194,9 @@ class AutostartTab(Gtk.Box):
                 
                 self.connect('key-press-event', self.on_key_press)
 
-                # Set up timer check for external changes
-                GLib.timeout_add(4000, self.check_external_changes)
-
+                self._refresh_timer = GLib.timeout_add(4000, self.check_external_changes)
                 self.connect("realize", self.on_realize)
+                self.connect("destroy", self.on_destroy)
 
     def on_realize(self, widget):
         GLib.idle_add(self.refresh_list)
@@ -220,90 +217,35 @@ class AutostartTab(Gtk.Box):
         self.refresh_list()
 
     def get_startup_apps(self):
-            autostart_dirs = [
-                Path.home() / ".config/autostart"
-            ]
-
-            # Add system directories
-            if hasattr(self, 'toggle1_switch') and self.toggle1_switch.get_active():
-                autostart_dirs.extend([
-                    Path("/etc/xdg/autostart"),
-                ])
-
-            startup_apps = {}
-
-            for autostart_dir in autostart_dirs:
-                if autostart_dir.exists():
-                    for desktop_file in glob.glob(str(autostart_dir / "*.desktop")):
-                        if desktop_file.endswith(".desktop.disabled"):
-                            continue
-
-                        app_name = os.path.basename(desktop_file).replace(".desktop", "")
-
-                        is_hidden = False
-                        try:
-                            with open(desktop_file, 'r') as f:
-                                for line in f:
-                                    if line.strip() == "Hidden=true":
-                                        is_hidden = True
-                                        break
-                        except Exception as e:
-                            self.logging.log(LogLevel.Warn, f"Could not read desktop file {desktop_file}: {e}")
-
-                        if is_hidden and hasattr(self, 'toggle2_switch') and not self.toggle2_switch.get_active():
-                            continue
-                        startup_apps[app_name] = {
-                            "type": "desktop",
-                            "path": desktop_file,
-                            "name": app_name,
-                            "enabled": True,
-                            "hidden": is_hidden
-                            }
-
-                    for desktop_file in glob.glob(str(autostart_dir / "*.desktop.disabled")):
-                        app_name = os.path.basename(desktop_file).replace(".desktop.disabled", "")
-                        startup_apps[app_name] = {
-                            "type": "desktop",
-                            "path": desktop_file,
-                            "name": app_name,
-                            "enabled": False,
-                            "hidden": False
-                            }
-
-            # Add hyprland and sway apps according to session
-            if get_current_session() == "Hyprland":
-                hypr_apps = get_hyprland_startup_apps()
-                startup_apps.update(hypr_apps)
-            if get_current_session() == "sway":
-                sway_apps = get_sway_startup_apps()
-                startup_apps.update(sway_apps)
-
-            self.logging.log(LogLevel.Debug, f"Found {len(startup_apps)} autostart apps")
-            return startup_apps
+        return discover_startup_apps(
+            include_system=self.toggle1_switch.get_active(),
+            include_hidden=False,
+            logger=self.logging,
+        )
 
     def refresh_list(self, widget=None):
-        """Clear and repopulate the list of autostart apps
-        Args:
-            widget: Optional widget that triggered the refresh (from GTK signals)
-        """
-        # Run on a separate thread to avoid blocking the ui
-        if hasattr(self, '_refresh_thread') and self._refresh_thread.is_alive():
-            self.logging.log(LogLevel.Debug, "Refresh thread is already running")
-        thread = threading.Thread(target=self.populate_list)
-        thread.daemon = True
-        thread.start()
+        if self._refresh_running:
+            return
+        self._refresh_running = True
+        include_system = self.toggle1_switch.get_active()
 
-    def populate_list(self):
-        # Get apps first
-        apps = self.get_startup_apps()
+        def populate() -> None:
+            apps = discover_startup_apps(
+                include_system=include_system,
+                include_hidden=False,
+                logger=self.logging,
+            )
+            GLib.idle_add(self._render_apps, apps)
+
+        threading.Thread(target=populate, daemon=True).start()
+
+    def _render_apps(self, apps):
         self.startup_apps = apps
-
-        # Clear list in main thread
-        GLib.idle_add(self.clear_list)
-
-        # Add each app in main thread
+        self.clear_list()
         for app_name, app in apps.items():
-            GLib.idle_add(self.add_app_to_list, app_name, app)
+            self.add_app_to_list(app_name, app)
+        self._refresh_running = False
+        return False
 
     def clear_list(self):
         """Clear all items from the listbox"""
@@ -311,9 +253,8 @@ class AutostartTab(Gtk.Box):
         for child in children:
             self.listbox.remove(child)
 
-    def add_app_to_list(self, app_name, app):
-        """Add a single app to the listbox"""
-        self.logging.log(LogLevel.Debug, f"Adding app to list: {app_name}, enabled: {app['enabled']}")
+    def add_app_to_list(self, app_name, app: StartupApp):
+        self.logging.log(LogLevel.Debug, f"Adding app to list: {app_name}, enabled: {app.enabled}")
 
         row = Gtk.ListBoxRow()
         row.get_style_context().add_class("app-row")
@@ -331,7 +272,7 @@ class AutostartTab(Gtk.Box):
 
         # Try to get application icon if available
         app_icon = Gtk.Image.new_from_icon_name(
-            app.get("name", app_name).lower(), Gtk.IconSize.LARGE_TOOLBAR
+            app.name.lower(), Gtk.IconSize.LARGE_TOOLBAR
         )
         # Fallback to generic icon
         if not app_icon.get_pixbuf():
@@ -341,7 +282,7 @@ class AutostartTab(Gtk.Box):
         app_icon.get_style_context().add_class("app-icon")
         status_box.pack_start(app_icon, False, False, 0)
 
-        if app.get("hidden", False):
+        if app.hidden:
             hidden_icon = Gtk.Image.new_from_icon_name(
                 "view-hidden-symbolic", Gtk.IconSize.MENU
             )
@@ -349,7 +290,7 @@ class AutostartTab(Gtk.Box):
             hidden_icon.get_style_context().add_class("status-icon")
             status_box.pack_start(hidden_icon, False, False, 0)
 
-        if not app.get("enabled", True):
+        if not app.enabled:
             disabled_icon = Gtk.Image.new_from_icon_name(
                 "window-close-symbolic", Gtk.IconSize.MENU
             )
@@ -364,16 +305,15 @@ class AutostartTab(Gtk.Box):
         info_box.set_hexpand(True)
 
         # App name
-        label = Gtk.Label(label=app.get("name", app_name), xalign=0)
+        label = Gtk.Label(label=app.name, xalign=0)
         label.set_line_wrap(True)
         label.set_line_wrap_mode(Pango.WrapMode.WORD)
         label.set_max_width_chars(40)
         label.get_style_context().add_class("app-label")
         info_box.pack_start(label, False, False, 0)
 
-        # App path (if available)
-        if "path" in app and app["path"]:
-            path_label = Gtk.Label(label=str(app["path"]), xalign=0)
+        if app.path:
+            path_label = Gtk.Label(label=str(app.path), xalign=0)
             path_label.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
             path_label.get_style_context().add_class(Gtk.STYLE_CLASS_DIM_LABEL)
             info_box.pack_start(path_label, False, False, 0)
@@ -381,10 +321,10 @@ class AutostartTab(Gtk.Box):
         hbox.pack_start(info_box, True, True, 0)
 
         # Toggle button with better styling
-        button_label = self.txt.disable if app["enabled"] else self.txt.enable
+        button_label = self.txt.disable if app.enabled else self.txt.enable
         button = Gtk.Button(label=button_label)
         button.get_style_context().add_class("toggle-button")
-        button.get_style_context().add_class("enabled" if app["enabled"] else "disabled")
+        button.get_style_context().add_class("enabled" if app.enabled else "disabled")
         button.connect("clicked", self.toggle_startup, app_name)
         hbox.pack_end(button, False, False, 0)
 
@@ -395,68 +335,16 @@ class AutostartTab(Gtk.Box):
 
     def toggle_startup(self, button, app_name):
         app = self.startup_apps.get(app_name)
-
-        if not app:
-            self.logging.log(LogLevel.Warn, f"App not found : {app_name}")
+        if app is None:
+            self.logging.log(LogLevel.Warn, f"Autostart entry not found: {app_name}")
             return
+        if set_startup_enabled(app, not app.enabled, self.logging):
+            self.refresh_list()
 
-        self.logging.log(LogLevel.Info, f"Toggling app: {app_name}, current enabled: {app.get('enabled')}, type: {app.get('type')}")
-
-        # for both .desktop and hyprland apps
-        if app["type"] == "desktop" :
-            new_path = app["path"] + ".disabled" if app["enabled"] else app["path"].replace(".disabled", "")
-            try:
-                os.rename(app["path"], new_path)
-                app["path"] = new_path
-                app["enabled"] = not app["enabled"]
-                button.set_label("Disable" if app["enabled"] else "Enable")
-
-                style_context = button.get_style_context()
-                if app["enabled"]:
-                    style_context.remove_class("destructive-action")
-                    style_context.add_class("suggested-action")
-                else:
-                    style_context.remove_class("suggested-action")
-                    style_context.add_class("destructive-action")
-
-            except OSError as error:
-                self.logging.log(LogLevel.Error, f"Failed to toggle startup app: {error}")
-
-        elif app["type"] == "hyprland":
-            # hyprland specific case
-            toggle_hyprland_startup(app_name)
-
-            app["enabled"] = not app["enabled"]
-            button.set_label(self.txt.disable if app["enabled"] else self.txt.enable)
-
-            style_context = button.get_style_context()
-            if app["enabled"]:
-                style_context.remove_class("destructive-action")
-                style_context.add_class("suggested-action")
-            else:
-                style_context.remove_class("suggested-action")
-                style_context.add_class("destructive-action")
-
-            self.logging.log(LogLevel.Info, f"App toggled: {app_name}, enabled: {app['enabled']}")
-        # for sway
-        elif app["type"] == "sway":
-            # sway specific case
-            toggle_sway_startup(app_name)
-
-            app["enabled"] = not app["enabled"]
-            button.set_label(self.txt.disable if app["enabled"] else self.txt.enable)
-
-            style_context = button.get_style_context()
-            if app["enabled"]:
-                style_context.remove_class("destructive-action")
-                style_context.add_class("suggested-action")
-            else:
-                style_context.remove_class("suggested-action")
-                style_context.add_class("destructive-action")
-
-            self.logging.log(LogLevel.Info, f"App toggled: {app_name}, enabled: {app['enabled']}")
-        self.refresh_list()
-
+    def on_destroy(self, widget):
+        if self._refresh_timer is not None:
+            GLib.source_remove(self._refresh_timer)
+            self._refresh_timer = None
 
     def on_scan_clicked(self, widget):
         self.logging.log(LogLevel.Info, "Manually refreshing autostart apps...")
@@ -481,9 +369,9 @@ class AutostartTab(Gtk.Box):
         for app_name, app_info in new_apps.items():
             if app_name not in old_apps:
                 return True
-            if app_info["enabled"] != old_apps[app_name]["enabled"]:
+            if app_info.enabled != old_apps[app_name].enabled:
                 return True
-            if app_info["path"] != old_apps[app_name]["path"]:
+            if app_info.path != old_apps[app_name].path:
                 return True
 
         return False

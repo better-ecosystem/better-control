@@ -3,15 +3,13 @@
 import traceback
 import gi # type: ignore
 import threading
-import requests
 from better_control.core.logger import LogLevel, Logger
-import subprocess
 
 from better_control.core.translations import Translation
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, GLib, Gdk  # type: ignore
-from better_control.services.globals import get_wifi_css
+from gi.repository import Gtk, GLib, Gdk, GdkPixbuf  # type: ignore
+from better_control.ui.css.wifi import load_wifi_css
 
 from better_control.services.wifi import (
     get_wifi_status,
@@ -24,7 +22,9 @@ from better_control.services.wifi import (
     get_connection_info,
     generate_wifi_qrcode,
     wifi_supported,
-    get_network_details
+    get_network_details,
+    get_public_ip,
+    qrcode_install_instructions,
 )
 
 class WiFiTab(Gtk.Box):
@@ -32,7 +32,7 @@ class WiFiTab(Gtk.Box):
 
     def __init__(self, logging: Logger, txt: Translation):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        get_wifi_css()
+        load_wifi_css()
         self.txt = txt
         self.logging = logging
         self.logging.log(LogLevel.Debug, "WiFi tab: Starting initialization")
@@ -301,8 +301,7 @@ class WiFiTab(Gtk.Box):
         self.logging.log(LogLevel.Debug, "WiFi tab: _fetch_network_details_thread started.")
         try:
             local_details = get_network_details(self.logging)
-            # self.get_public_ip() is already defined and fetches public IP
-            public_ip = self.get_public_ip() 
+            public_ip = get_public_ip(self.logging)
             GLib.idle_add(self._update_ui_with_network_details, local_details, public_ip)
         except Exception as e:
             self.logging.log(LogLevel.Error, f"WiFi tab: Failed to fetch network details in background: {e}\\n{traceback.format_exc()}")
@@ -335,15 +334,6 @@ class WiFiTab(Gtk.Box):
         else:
             self.public_ip_label.set_text("•     Public IP: Hidden (Error)")
         return False # For GLib.idle_add
-
-    def get_public_ip(self):
-        try:
-            response = requests.get("https://ifconfig.me/ip", timeout=3)
-            if response.status_code == 200:
-                return response.text.strip()
-        except:
-            pass
-        return "N/A"
 
     def on_public_ip_toggle(self, button):
         """Toggle public IP visibility"""
@@ -495,10 +485,7 @@ class WiFiTab(Gtk.Box):
         box.set_margin_top(10)
         box.set_margin_bottom(10)
 
-        result = subprocess.run(["nmcli", "-t", "-f", "DEVICE,TYPE", "device"], capture_output=True, text=True)
-        wifi_interfaces = [line for line in result.stdout.split('\n') if "wifi" in line]
-
-        if not wifi_interfaces:
+        if not wifi_supported():
             error_icon = Gtk.Image.new_from_icon_name("dialog-error-symbolic", Gtk.IconSize.MENU)
             box.pack_start(error_icon, False, False, 0)
             label = Gtk.Label(label="WiFi is not supported on this machine")
@@ -1063,7 +1050,7 @@ class WiFiTab(Gtk.Box):
                     connection_info = get_connection_info(current_network["ssid"], self.logging)
 
                     # generate qr code for wifi
-                    qr_path = generate_wifi_qrcode(
+                    qr_data = generate_wifi_qrcode(
                         current_network["ssid"],
                         connection_info.get("password", ""),
                         current_network["security"],
@@ -1112,17 +1099,19 @@ class WiFiTab(Gtk.Box):
                     scan_label.get_style_context().add_class("scan_label")
                     top_box.pack_start(scan_label, False, False, 0)
 
-                    if qr_path and not qr_path.endswith("error.png"):
-                        qr_image = Gtk.Image()
+                    if qr_data:
+                        loader = GdkPixbuf.PixbufLoader()
+                        loader.write(qr_data)
+                        loader.close()
+                        qr_image = Gtk.Image.new_from_pixbuf(loader.get_pixbuf())
                         qr_image.set_size_request(120, 120)
                         qr_image.set_margin_top(8)
                         qr_image.set_margin_bottom(8)
-                        qr_image.set_from_file(qr_path)
                         qr_button.add(qr_image)
                     else:
-                        error_label = Gtk.Label(label="You need to install python-qrencode for this feature to work.")
+                        error_label = Gtk.Label(label=qrcode_install_instructions())
                         error_label.set_line_wrap(True)
-                        error_label.set_max_width_chars(30)
+                        error_label.set_max_width_chars(40)
                         qr_button.add(error_label)
 
                     content_area.pack_start(top_box, False, True, 0)
@@ -1159,7 +1148,15 @@ class WiFiTab(Gtk.Box):
                     security_label.set_markup(f"<b>{wifi_password_text}</b>")
                     security_label.set_halign(Gtk.Align.START)
 
-                    passwd = Gtk.Label(label=connection_info.get("password", "Hidden"))
+                    password = connection_info.get("password", "")
+                    passwd = Gtk.Label(
+                        label=password
+                        or (
+                            getattr(self.txt, "wifi_open_network", "Open network")
+                            if current_network["security"].lower() in ("", "none", "--")
+                            else getattr(self.txt, "wifi_password_hidden", "Hidden")
+                        )
+                    )
                     passwd.get_style_context().add_class("dimmed-label")
                     passwd.set_halign(Gtk.Align.START)
                     security_box.pack_start(security_label, False, False, 0)

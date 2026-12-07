@@ -66,6 +66,26 @@ def toggle_mute(logging: Logger) -> None:
         logging.log(LogLevel.Error, f"Failed toggling mute: {e}")
 
 
+def get_default_sink(logging: Logger) -> str:
+    try:
+        return subprocess.check_output(
+            ["pactl", "get-default-sink"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except (OSError, subprocess.CalledProcessError) as error:
+        logging.log(LogLevel.Error, f"Failed getting default sink: {error}")
+        return ""
+
+
+def get_default_source(logging: Logger) -> str:
+    try:
+        return subprocess.check_output(
+            ["pactl", "get-default-source"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except (OSError, subprocess.CalledProcessError) as error:
+        logging.log(LogLevel.Error, f"Failed getting default source: {error}")
+        return ""
+
+
 def get_sources(logging: Logger) -> List[Dict[str, str]]:
     """Get list of audio sources (input devices)
 

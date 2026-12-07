@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import locale
 import os
 import signal
 import sys
@@ -29,6 +30,16 @@ from better_control.ui.main_window import BetterControl
 LANGUAGES = ("en", "es", "pt", "fr", "id", "it", "tr", "de", "ru")
 
 
+def _system_language() -> str:
+    try:
+        language = locale.getlocale()[0] or ""
+    except ValueError:
+        language = ""
+    language = language or os.environ.get("LANG", "")
+    code = language.split(".", 1)[0].split("_", 1)[0].lower()
+    return code if code in LANGUAGES else "en"
+
+
 def _resolve_language(options: Options, settings: dict, logger: Logger) -> str:
     if options.language is not None:
         language = options.language
@@ -40,7 +51,9 @@ def _resolve_language(options: Options, settings: dict, logger: Logger) -> str:
         return language
 
     language = settings.get("language", "default")
-    if language not in (*LANGUAGES, "default"):
+    if language == "default":
+        return _system_language()
+    if language not in LANGUAGES:
         logger.log(LogLevel.Warn, f"Invalid language '{language}', falling back to English")
         language = "en"
         settings["language"] = language

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 
 import gi  # type: ignore
-import subprocess
 
 from better_control.core.logger import LogLevel, Logger
 from better_control.core.translations import Translation
@@ -10,8 +9,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib  # type: ignore
 
 from better_control.config.settings import load_settings, save_settings
-from better_control.services.display import get_brightness, get_displays, set_brightness
-from better_control.services.globals import get_current_session
+from better_control.services.display import apply_blue_light, get_brightness, set_brightness
 
 class DisplayTab(Gtk.Box):
     """Display settings tab"""
@@ -21,11 +19,11 @@ class DisplayTab(Gtk.Box):
         self.txt = txt
         self.logging = logging
         self.update_timeout_id = None
-        self.update_interval = 500  # milliseconds
+        self.update_interval = 1000
         self.is_visible = False
-        self.session = get_current_session()
-        displays = get_displays(self.logging)
-        self.current_display = displays[0] if displays else None
+        self._brightness_timeout_id = None
+        self._bluelight_timeout_id = None
+        self._updating = False
 
         self.set_margin_start(15)
         self.set_margin_end(15)
@@ -182,82 +180,62 @@ class DisplayTab(Gtk.Box):
         
         self.previous_orientation = "normal"
     
-    def on_display_changed(self, combo):
-        self.current_display = combo.get_active_text()
-
     def on_brightness_changed(self, scale):
-        """Handle brightness scale changes"""
-        value = int(scale.get_value())
-        set_brightness(value, self.logging)
+        if self._updating:
+            return
+        self._schedule_brightness()
+
+    def _schedule_brightness(self):
+        if self._brightness_timeout_id is not None:
+            GLib.source_remove(self._brightness_timeout_id)
+        self._brightness_timeout_id = GLib.timeout_add(150, self._apply_brightness)
+
+    def _apply_brightness(self):
+        self._brightness_timeout_id = None
+        set_brightness(int(self.brightness_scale.get_value()), self.logging)
+        return False
 
     def on_brightness_button_clicked(self, button, value):
-        """Handle brightness button clicks"""
         self.brightness_scale.set_value(value)
-        set_brightness(value, self.logging)
-
-    def set_bluelight(self, temperature):
-        """Set blue light level"""
-        temperature = int(temperature)
-        settings = load_settings(self.logging)
-        settings["gamma"] = temperature
-        save_settings(settings, self.logging)
-
-        # Kill any existing gammastep process
-        subprocess.run(
-            ["pkill", "-f", "gammastep"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        # Start new gammastep process with new temperature
-        subprocess.Popen(
-            ["gammastep", "-O", str(temperature)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
 
     def on_bluelight_changed(self, scale):
-        """Handle blue light scale changes"""
-        percentage = int(scale.get_value())
-        temperature = int(2500 + (percentage * 40))
-        self.set_bluelight(temperature)
+        if self._updating:
+            return
+        self._schedule_bluelight()
+
+    def _schedule_bluelight(self):
+        if self._bluelight_timeout_id is not None:
+            GLib.source_remove(self._bluelight_timeout_id)
+        self._bluelight_timeout_id = GLib.timeout_add(400, self._apply_bluelight)
+
+    def _apply_bluelight(self):
+        self._bluelight_timeout_id = None
+        temperature = 2500 + int(self.bluelight_scale.get_value()) * 40
+        settings = load_settings(self.logging)
+        if settings.get("gamma") != temperature:
+            settings["gamma"] = temperature
+            save_settings(settings, self.logging)
+        apply_blue_light(temperature, self.logging)
+        return False
 
     def on_bluelight_button_clicked(self, button, value):
-        """Handle blue light button clicks"""
         self.bluelight_scale.set_value(value)
-        # Convert percentage to temperature
-        temperature = int(2500 + (value * 40))
-        self.set_bluelight(temperature)
 
     def refresh_display_settings(self, *args):
         """Refresh display settings"""
         self.logging.log(LogLevel.Info, "Refreshing display settings")
 
-        # Block the value-changed signal before updating the brightness slider
-        self.brightness_scale.disconnect_by_func(self.on_brightness_changed)
-
-        # Update brightness slider with current value
-        current_brightness = get_brightness(self.logging)
-        self.brightness_scale.set_value(current_brightness)
-
-        # Reconnect the value-changed signal
-        self.brightness_scale.connect("value-changed", self.on_brightness_changed)
-
-        # Reload settings from file
         settings = load_settings(self.logging)
         saved_gamma = settings.get("gamma", 6500)
-        # Convert temperature to percentage (non-inverted: 2500K = 0%, 6500K = 100%)
-        percentage = (saved_gamma - 2500) / 40  # (6500-2500)/100 = 40
+        percentage = (saved_gamma - 2500) / 40
 
-        # Block the value-changed signal before updating the blue light filter slider
-        self.bluelight_scale.disconnect_by_func(self.on_bluelight_changed)
+        self._updating = True
+        try:
+            self.brightness_scale.set_value(get_brightness(self.logging))
+            self.bluelight_scale.set_value(percentage)
+        finally:
+            self._updating = False
 
-        # Update blue light filter slider with saved value
-        self.bluelight_scale.set_value(percentage)
-
-        # Reconnect the value-changed signal
-        self.bluelight_scale.connect("value-changed", self.on_bluelight_changed)
-
-        # Return True to keep the timer running if this was called by the timer
         return True
 
     def on_mapped(self, widget):
@@ -288,5 +266,10 @@ class DisplayTab(Gtk.Box):
             self.logging.log(LogLevel.Info, "Auto-update stopped")
 
     def on_destroy(self, widget):
-        """Clean up resources when widget is destroyed"""
+        """Clean up resources when widget is destroyed."""
         self.stop_auto_update()
+        for timeout_id in (self._brightness_timeout_id, self._bluelight_timeout_id):
+            if timeout_id is not None:
+                GLib.source_remove(timeout_id)
+        self._brightness_timeout_id = None
+        self._bluelight_timeout_id = None

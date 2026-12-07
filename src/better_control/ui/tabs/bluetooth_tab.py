@@ -16,6 +16,7 @@ from better_control.services.bluetooth import (
     stop_discovery,
     connect_device_async,
     disconnect_device_async,
+    forget_device_async,
 )
 from better_control.ui.widgets.bluetooth_device_row import BluetoothDeviceRow
 
@@ -544,7 +545,6 @@ class BluetoothTab(Gtk.Box):
 
             GLib.idle_add(update_ui)
 
-        from better_control.services.bluetooth import disconnect_device_async
         disconnect_device_async(device_path, on_forget_complete, self.logging)
 
     def on_forget_clicked(self, button, device_path):
@@ -601,5 +601,4 @@ class BluetoothTab(Gtk.Box):
 
             GLib.idle_add(update_ui)
 
-        from better_control.services.bluetooth import forget_device_async
         forget_device_async(device_path, on_forget_complete, self.logging)

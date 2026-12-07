@@ -16,11 +16,6 @@ BLUEZ_ADAPTER_INTERFACE = "org.bluez.Adapter1"
 BLUEZ_DEVICE_INTERFACE = "org.bluez.Device1"
 DBUS_OM_IFACE = "org.freedesktop.DBus.ObjectManager"
 DBUS_PROP_IFACE = "org.freedesktop.DBus.Properties"
-BLUEZ_SERVICE_NAME = 'org.bluez'
-BLUEZ_ADAPTER_INTERFACE = 'org.bluez.Adapter1'
-BLUEZ_DEVICE_INTERFACE = 'org.bluez.Device1'
-DBUS_OM_IFACE = 'org.freedesktop.DBus.ObjectManager'
-DBUS_PROP_IFACE = 'org.freedesktop.DBus.Properties'
 DEFAULT_NOTIFY_SUBJECT='Better Control'
 
 
@@ -704,10 +699,6 @@ def forget_device(device_path: str, logging: Logger) -> bool:
             logging.log(LogLevel.Error, "D-Bus connection not initialized")
             return False
 
-        device = dbus.Interface(
-            manager.bus.get_object(BLUEZ_SERVICE_NAME, device_path),
-            BLUEZ_DEVICE_INTERFACE,
-        )
         adapter = dbus.Interface(
             manager.bus.get_object(BLUEZ_SERVICE_NAME, manager.adapter_path),
             BLUEZ_ADAPTER_INTERFACE,

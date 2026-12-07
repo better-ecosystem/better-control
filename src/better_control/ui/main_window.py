@@ -1,17 +1,13 @@
 #!/usr/bin/env python3
 
-import logging
-import traceback
-import gi  # type: ignore
-import threading
-import sys
-import json
-import os
-import time
-from datetime import datetime
 import signal
+import threading
+import time
+import traceback
 
-from better_control.services.bluetooth import BluetoothManager
+import gi  # type: ignore
+
+from better_control import __version__
 from better_control.core.cli import Options
 from better_control.core.tab_name import read_tab_from_file
 
@@ -29,9 +25,8 @@ from better_control.ui.tabs.settings_tab import SettingsTab
 from better_control.ui.tabs.usbguard_tab import USBGuardTab
 from better_control.config.settings import load_settings, save_settings
 from better_control.core.logger import LogLevel, Logger
-from better_control.ui.css.animations import load_animations_css  # animate_widget_show not used
-from better_control.core.translations import Translation, get_translations
-from better_control.services.globals import check_hardware_support
+from better_control.ui.css.animations import load_animations_css
+from better_control.core.translations import Translation
 
 
 class BetterControl(Gtk.Window):
@@ -43,30 +38,6 @@ class BetterControl(Gtk.Window):
         logging: Logger,
         settings: dict | None = None,
     ) -> None:
-        # Initialize cache directory
-        self.cache_dir = os.path.expanduser("~/.cache/better-control")
-        os.makedirs(self.cache_dir, exist_ok=True)
-        
-        # Preload frequently used icons. Gtk.IconTheme.get_default() returns
-        # None when GTK isn't initialized or there's no display yet (e.g. a
-        # refactor drops the Gtk.init_check call), which used to crash every
-        # fresh launch with AttributeError: 'NoneType' has no 'load_icon'.
-        # Guard so a missing theme only means "no cache", never a crash.
-        try:
-            _theme = Gtk.IconTheme.get_default()
-            self._icon_cache = (
-                {
-                    name: _theme.load_icon(name, 16, 0)
-                    for name in ["audio-volume-high-symbolic", "network-wireless-symbolic",
-                                "bluetooth-symbolic", "battery-good-symbolic"]
-                }
-                if _theme is not None
-                else {}
-            )
-        except Exception as e:
-            logging.log(LogLevel.Error, f"Icon preload failed, continuing without cache: {e}")
-            self._icon_cache = {}
-        
         # Initialize thread safety mechanisms
         self._initialized = False
         self._is_destroyed = False
@@ -87,8 +58,6 @@ class BetterControl(Gtk.Window):
                 # Initialize GTK window
                 super().__init__(title="Better Control")
                 self._initialized = True
-                # Show window immediately for faster perceived startup
-                self.show_all()
                 # Seed the focus-out grace: the real map-event stamps this
                 # again on actual compositor map; this covers cold start in
                 # case the event is ever missed.
@@ -170,10 +139,11 @@ class BetterControl(Gtk.Window):
 
         # Load settings and ensure we have the latest language setting
         self.settings = settings if settings is not None else load_settings(logging)
-        lang = self.settings.get("language", "en")
-        self.logging.log(LogLevel.Info, f"Main window loaded language setting: {lang}")
-        self.txt = get_translations(logging, lang)
-        self.logging.log(LogLevel.Info, "Settings loaded")
+        self.txt = txt
+        self.logging.log(
+            LogLevel.Info,
+            f"Main window loaded language setting: {self.settings.get('language', 'en')}",
+        )
 
         self.notebook = Gtk.Notebook()
         self.add(self.notebook)
@@ -213,10 +183,7 @@ class BetterControl(Gtk.Window):
         signal.signal(signal.SIGUSR1, self.signal_handler)
 
     def create_lazy_tabs(self):
-        """Create placeholder tabs with loading indicators that will be replaced with real content"""
-        self.logging.log(LogLevel.Info, "Initializing lazy tab loading")
-
-        # Map tab names to classes
+        """Create empty tab placeholders and build the active tab."""
         self.tab_classes = {
             "Volume": VolumeTab,
             "Wi-Fi": WiFiTab,
@@ -227,12 +194,6 @@ class BetterControl(Gtk.Window):
             "Autostart": AutostartTab,
             "USBGuard": USBGuardTab,
         }
-
-        # Skip animations and background loading in minimal mode
-        if self.minimal_mode:
-            self.logging.log(LogLevel.Info, "Minimal mode optimizations enabled")
-
-        # Map tab names to translated labels
         self.tab_name_mapping = {
             "Volume": self.txt.msg_tab_volume,
             "Wi-Fi": self.txt.msg_tab_wifi,
@@ -244,622 +205,207 @@ class BetterControl(Gtk.Window):
             "USBGuard": self.txt.msg_tab_usbguard,
         }
 
-        # Initialize tabs dict
         self.tabs = {}
         self.tab_pages = {}
+        self._loaded_tabs: set[str] = set()
+        self._creating_tab = False
 
-        # Define tab order from user settings or default
-        tab_order = self.settings.get("tab_order", ["Volume", "Wi-Fi", "Bluetooth", "Battery", "Display", "Power", "Autostart", "USBGuard"])
-
-        # Load saved tab visibility settings
+        tab_order = self._normalized_tab_order()
+        self.settings["tab_order"] = tab_order
         visibility = self.settings.get("visibility", {})
 
-        # Determine active tab (command line args > first visible)
         active_tab = self.options.tab
-        
-        # If no args specified, use first visible tab
-        if active_tab is None:
-            visible_tabs = [name for name in tab_order if visibility.get(name, True)]
-            if visible_tabs:
-                active_tab = visible_tabs[0]
+        if (
+            active_tab not in self.tab_classes
+            or not visibility.get(active_tab, True)
+        ):
+            active_tab = next(
+                (name for name in tab_order if visibility.get(name, True)), None
+            )
 
-        # Create all tab labels immediately with empty placeholders
         for tab_name in tab_order:
             if not visibility.get(tab_name, True):
                 continue
-                
-            # Create empty placeholder
             placeholder = Gtk.Box()
-            placeholder.show_all()
-            
-            # Add tab with label but empty content
             page_num = self.notebook.append_page(
                 placeholder,
-                self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name))
+                self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
             )
             self.tabs[tab_name] = placeholder
             self.tab_pages[tab_name] = page_num
-            
-            # Load active tab content immediately
-            if tab_name == active_tab and tab_name in self.tab_classes:
-                tab_instance = self.tab_classes[tab_name](self.logging, self.txt)
-                tab_instance.show_all()
-                self.notebook.remove_page(page_num)
-                page_num = self.notebook.insert_page(
-                    tab_instance,
-                    self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
-                    page_num
-                )
-                self.tabs[tab_name] = tab_instance
-                self.tab_pages[tab_name] = page_num
-                self.notebook.set_current_page(page_num)
 
-        # Load active tab immediately if found
-        if active_tab and active_tab in self.tab_pages:
-            page_num = self.tab_pages[active_tab]
-            self.notebook.set_current_page(page_num)
-            GLib.idle_add(lambda: self.lazy_load_tab(self.notebook, None, page_num))
-
-        # Connect switch-page to lazy load other tabs
         self.notebook.connect("switch-page", self.lazy_load_tab)
 
-        def delayed_preload():
-            # Skip preloading other tabs in minimal mode
+        if active_tab is not None:
+            self.notebook.set_current_page(self.tab_pages[active_tab])
+            self._create_tab(active_tab)
             if self.minimal_mode:
-                return
-                
-            # Load all other tabs after 3 second delay
-            visible_tabs = [name for name in tab_order 
-                          if visibility.get(name, True) and name != active_tab]
-            
-            def load_tab(tab_name):
-                if tab_name in self.tab_classes and tab_name in self.tab_pages:
-                    # Get existing page number for this tab
-                    page_num = self.tab_pages[tab_name]
-                    
-                    # Load from cache if available
-                    cached_state = self.load_from_cache(tab_name)
-                    
-                    # Create tab instance in background thread
-                    def create_tab():
-                        tab_instance = self.tab_classes[tab_name](self.logging, self.txt)
-                        if cached_state and hasattr(tab_instance, 'load_state'):
-                            tab_instance.load_state(cached_state)
-                        return tab_instance
-                    
-                    # Replace placeholder with real content
-                    tab_instance = create_tab()
-                    tab_instance.show_all()
-                    self.notebook.remove_page(page_num)
-                    new_page_num = self.notebook.insert_page(
-                        tab_instance,
-                        self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
-                        page_num
-                    )
-                    self.tabs[tab_name] = tab_instance
-                    self.tab_pages[tab_name] = new_page_num
-            
-            # Load other tabs with staggered delays (100ms, 200ms, 300ms...)
-            for i, tab_name in enumerate(visible_tabs, start=1):
-                GLib.timeout_add(100 * i, lambda name=tab_name: load_tab(name) or False)
-        
-        # Start the delayed loading process
-        GLib.idle_add(delayed_preload)
+                translated = self.tab_name_mapping.get(active_tab, active_tab)
+                self.set_title(f"Better Control - {translated}")
 
-        # Show all widgets
         self.show_all()
 
-    def get_cache_file(self, tab_name):
-        """Get cache file path for a tab"""
-        return os.path.join(self.cache_dir, f"{tab_name}.json")
+    def _normalized_tab_order(self) -> list[str]:
+        order = self.settings.get("tab_order", [])
+        tabs = [name for name in order if name in self.tab_classes]
+        tabs = list(dict.fromkeys(tabs))
+        for name in self.tab_classes:
+            if name not in tabs:
+                tabs.append(name)
+        return tabs
 
-    def load_from_cache(self, tab_name):
-        """Load tab data from cache if valid"""
-        cache_file = self.get_cache_file(tab_name)
-        if not os.path.exists(cache_file):
-            return None
-            
-        try:
-            with open(cache_file, 'r') as f:
-                data = json.load(f)
-                # Check if cache is expired (1 hour)
-                cache_time = datetime.fromisoformat(data['timestamp'])
-                if (datetime.now() - cache_time).total_seconds() > 3600:
-                    return None
-                return data['state']
-        except Exception:
+    def _tab_name_for_widget(self, widget):
+        for tab_name, tab in self.tabs.items():
+            if tab is widget:
+                return tab_name
+        return None
+
+    def _sync_tab_pages(self) -> None:
+        pages = {}
+        for index in range(self.notebook.get_n_pages()):
+            tab_name = self._tab_name_for_widget(self.notebook.get_nth_page(index))
+            if tab_name is not None:
+                pages[tab_name] = index
+        self.tab_pages = pages
+
+    def _create_tab(self, tab_name: str):
+        if self._creating_tab or tab_name in self._loaded_tabs:
+            return self.tabs.get(tab_name)
+        tab_class = self.tab_classes.get(tab_name)
+        placeholder = self.tabs.get(tab_name)
+        if tab_class is None or placeholder is None:
             return None
 
-    def save_to_cache(self, tab_name, state):
-        """Save tab state to cache"""
+        self._creating_tab = True
         try:
-            cache_file = self.get_cache_file(tab_name)
-            with open(cache_file, 'w') as f:
-                json.dump({
-                    'timestamp': datetime.now().isoformat(),
-                    'state': state
-                }, f)
-        except Exception as e:
-            self.logging.log(LogLevel.Warn, f"Failed to cache {tab_name} state: {e}")
+            tab = tab_class(self.logging, self.txt)
+            if tab_name == "Power":
+                tab.minimal_mode = self.minimal_mode
+                tab.is_visible = self.minimal_mode
+            tab.show_all()
+
+            page_num = self.notebook.page_num(placeholder)
+            if page_num < 0:
+                self.logging.log(
+                    LogLevel.Warn, f"Placeholder for {tab_name} is no longer in the notebook"
+                )
+                return None
+
+            self.notebook.insert_page(
+                tab,
+                self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
+                page_num,
+            )
+            self.notebook.remove_page(page_num + 1)
+            self.tabs[tab_name] = tab
+            self._loaded_tabs.add(tab_name)
+            self._sync_tab_pages()
+            self.logging.log(LogLevel.Info, f"Created {tab_name} tab")
+            return tab
+        except Exception as error:  # noqa: BLE001 - a broken tab must not kill the app
+            self.logging.log(LogLevel.Error, f"Failed to create {tab_name} tab: {error}")
+            return None
+        finally:
+            self._creating_tab = False
 
     def lazy_load_tab(self, notebook, page, page_num):
-        """Instantiate tab on first switch if not yet created, using cache if available"""
-        # Determine tab name by page_num
-        tab_name = None
-        for name, num in self.tab_pages.items():
-            if num == page_num:
-                tab_name = name
-                break
-        if not tab_name:
+        if self._creating_tab:
             return
-
-        # If already created (not a placeholder), do nothing
-        current_widget = self.tabs.get(tab_name)
-        from better_control.ui.tabs.bluetooth_tab import BluetoothTab
-        from better_control.ui.tabs.wifi_tab import WiFiTab
-        from better_control.ui.tabs.display_tab import DisplayTab
-        from better_control.ui.tabs.battery_tab import BatteryTab
-        from better_control.ui.tabs.power_tab import PowerTab
-        from better_control.ui.tabs.autostart_tab import AutostartTab
-        from better_control.ui.tabs.usbguard_tab import USBGuardTab
-        from better_control.ui.tabs.volume_tab import VolumeTab
-
-        real_tab_classes = (BluetoothTab, WiFiTab, DisplayTab, BatteryTab, PowerTab, AutostartTab, USBGuardTab, VolumeTab)
-
-        if isinstance(current_widget, real_tab_classes):
+        widget = notebook.get_nth_page(page_num)
+        tab_name = self._tab_name_for_widget(widget)
+        if tab_name is None or tab_name in self._loaded_tabs:
             return
-
-        # Defer real tab creation to avoid segfault during switch-page
-        def replace_placeholder():
-            try:
-                tab_class = self.tab_classes.get(tab_name)
-                if not tab_class:
-                    return False
-                # Try loading from cache first
-                cached_state = self.load_from_cache(tab_name)
-                tab_instance = tab_class(self.logging, self.txt)
-                
-                if cached_state and hasattr(tab_instance, 'load_state'):
-                    try:
-                        tab_instance.load_state(cached_state)
-                    except Exception as e:
-                        self.logging.log(LogLevel.Warn, f"Failed to load {tab_name} from cache: {e}")
-                
-                tab_instance.show_all()
-                self.notebook.remove_page(page_num)
-                new_page_num = self.notebook.insert_page(
-                    tab_instance,
-                    self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
-                    page_num
-                )
-                self.tabs[tab_name] = tab_instance
-                self.tab_pages[tab_name] = new_page_num
-                # Save to cache if tab supports it
-                if hasattr(tab_instance, 'get_state'):
-                    try:
-                        self.save_to_cache(tab_name, tab_instance.get_state())
-                    except Exception as e:
-                        self.logging.log(LogLevel.Warn, f"Failed to cache {tab_name} state: {e}")
-                
-                self.logging.log(LogLevel.Info, f"Lazily created tab: {tab_name}")
-                self.show_all()
-                # Activate the newly created tab immediately
-                self.notebook.set_current_page(new_page_num)
-            except Exception as e:
-                self.logging.log(LogLevel.Error, f"Failed to lazily create tab {tab_name}: {e}")
-            return False  # Only run once
-
-        GLib.idle_add(replace_placeholder)
-
-    def _add_tab_to_ui(self, tab_name, tab):
-        """Add a tab to the UI (called from main thread)"""
-        # Store the tab
-        self.tabs[tab_name] = tab
-
-        # Special handling for the Power tab to ensure keybinds work
-        if tab_name == "Power":
-            # Ensure keybinds will work by connecting directly to the window
-            self.connect("key-press-event", tab.on_key_press)
-            # Make sure the is_visible flag is set correctly based on current view
-            tab.is_visible = self.minimal_mode
-
-        # Make sure tab is visible
-        tab.show_all()
-
-        # Add animation class to the tab
-        tab.get_style_context().add_class("fade-in")
-
-        tab.set_margin_start(12)
-        tab.set_margin_end(12)
-        tab.set_margin_top(6)
-        tab.set_margin_bottom(6)
-
-        # Remove animation class after animation completes
-        def remove_animation_class():
-            if tab and not tab.get_parent() is None:
-                tab.get_style_context().remove_class("fade-in")
-            return False
-
-        # Schedule class removal after animation duration
-        GLib.timeout_add(350, remove_animation_class)
-
-        # Check visibility settings
-        visibility = self.settings.get("visibility", {})
-        should_show = True if self.minimal_mode else visibility.get(tab_name, True)
-
-        if should_show:
-            # Add tab to notebook with proper label
-            page_num = self.notebook.append_page(
-                tab,
-                self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name))
-            )
-            self.tab_pages[tab_name] = page_num
-            
-            # Apply consistent padding to tab content
-            content = self.notebook.get_nth_page(page_num)
-            if content:
-                content.set_margin_start(10)
-                content.set_margin_end(10)
-                content.set_margin_top(0)
-                content.set_margin_bottom(0)
-
-        self.logging.log(LogLevel.Info, f"Created {tab_name} tab")
-        return False  # Required for GLib.idle_add
-
-    def _create_fallback_tab(self):
-        """Create a fallback tab if thread creation fails"""
-        try:
-            self.logging.log(LogLevel.Info, "Creating fallback tab")
-            # Create a simple label
-            label = Gtk.Label(label="Failed to load tabs. Please restart the application.")
-            label.set_margin_top(20)
-            label.set_margin_bottom(20)
-            label.set_margin_start(20)
-            label.set_margin_end(20)
-
-            # Add it to the notebook
-            self.notebook.append_page(label, Gtk.Label(label="Error"))
-            self.notebook.show_all()
-            self.logging.log(LogLevel.Info, "Fallback tab created")
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Failed to create fallback tab: {e}")
-
-    def _finish_tab_loading(self):
-        """Finish tab loading by applying visibility and order (on main thread)"""
-        try:
-            # Handle minimal mode differently for faster loading
-            if self.minimal_mode:
-                self.logging.log(LogLevel.Info, "Minimal mode: Finalizing UI with single tab")
-
-                # In minimal mode, we only need to set the active tab
-                active_tab = None
-
-                # Find the tab we loaded
-                if len(self.tab_pages) == 1:
-                    # We only have one tab, so use it
-                    tab_name = list(self.tab_pages.keys())[0]
-                    page_num = list(self.tab_pages.values())[0]
-                    self.notebook.set_current_page(page_num)
-                    active_tab = tab_name
-
-                    # Set the window title (simplified for minimal mode)
-                    self.set_title(f"Better Control - {tab_name}")
-
-                    # Skip full show_all() in minimal mode - just show the window
-                    self.show()
-            else:
-                # Normal mode: Apply tab order and visibility
-                self.logging.log(LogLevel.Info, "All tabs created, finalizing UI")
-
-                # Ensure all tabs are present in the tab_order setting
-                tab_order = self.settings.get("tab_order", ["Volume", "Wi-Fi", "Bluetooth", "Battery", "Display", "Power", "Autostart", "USBGuard"])
-
-                # Make sure all created tabs are in the tab_order
-                for tab_name in self.tabs.keys():
-                    if tab_name not in tab_order:
-                        # If we're adding Power for the first time, put it before Autostart
-                        if tab_name == "Power":
-                            # Find the position of Autostart
-                            if "Autostart" in tab_order:
-                                autostart_index = tab_order.index("Autostart")
-                                tab_order.insert(autostart_index, tab_name)
-                            else:
-                                tab_order.append(tab_name)
-                        # If we're adding Autostart for the first time, put it at the end
-                        elif tab_name == "Autostart":
-                            tab_order.append(tab_name)
-                        else:
-                            tab_order.append(tab_name)
-
-                # Update the settings with the complete tab list
-                self.settings["tab_order"] = tab_order
-
-                # Apply tab order (visibility is already applied)
-                try:
-                    self.apply_tab_order()
-                except Exception as e:
-                    self.logging.log(LogLevel.Error, f"Error applying tab order: {e}")
-
-                # Show all tabs to ensure content is visible
-                self.show_all()
-
-                # Log tab page numbers for debugging
-                self.logging.log(
-                    LogLevel.Debug, f"Tab pages: {self.tab_pages}"
-                )
-
-                # Initialize the active tab
-                active_tab = None
-
-            # Set active tab based on command line arguments
-            requested_tab = self.options.tab
-            if requested_tab and requested_tab in self.tab_pages:
-                page_num = self.tab_pages[requested_tab]
-                self.logging.log(LogLevel.Info, f"Setting active tab to {requested_tab} (page {page_num})")
-                self.notebook.set_current_page(page_num)
-                active_tab = requested_tab
-                if self.minimal_mode:
-                    translated_tab_name = self.tab_name_mapping.get(requested_tab, requested_tab) if hasattr(self, 'tab_name_mapping') else requested_tab
-                    self.set_title(f"Better Control - {translated_tab_name}")
-            else:
-                # Default to first tab instead of using last active tab from settings
-                if self.notebook.get_n_pages() > 0:
-                    self.notebook.set_current_page(0)
-                    # Find which tab is at this position
-                    for tab_name, tab_page in self.tab_pages.items():
-                        if tab_page == 0:
-                            active_tab = tab_name
-                            if self.minimal_mode:
-                                translated_tab_name = self.tab_name_mapping.get(tab_name, tab_name) if hasattr(self, 'tab_name_mapping') else tab_name
-                                self.set_title(f"Better Control - {translated_tab_name}")
-                            break
-
-            # Set visibility status on the active tab
-            if active_tab == "Wi-Fi" and active_tab in self.tabs:
-                self.tabs[active_tab].tab_visible = True
-
-            # Load WiFi networks if WiFi tab is active
-            if "Wi-Fi" in self.tabs and active_tab == "Wi-Fi":
-                try:
-                    self.tabs["Wi-Fi"].load_networks()
-                except Exception as e:
-                    self.logging.log(LogLevel.Error, f"Error loading WiFi networks: {e}")
-
-            # Remove loading tab with proper error handling
-            try:
-                # Only try to remove the loading page if it exists (not in minimal mode)
-                if self.loading_page >= 0 and self.loading_page < self.notebook.get_n_pages():
-                    self.notebook.remove_page(self.loading_page)
-            except Exception as e:
-                self.logging.log(LogLevel.Error, f"Error removing loading page: {e}")
-
-            # Connect page switch signal to handle tab visibility
-            self.notebook.connect("switch-page", self.on_tab_switched)
-
-            # Store strong references to prevent GC issues
-            self._keep_refs = True  # Flag to indicate we're keeping references
-
-            self.logging.log(LogLevel.Info, "Tab loading finished successfully")
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Critical error finalizing UI: {e}")
-            import traceback
-            traceback.print_exc()
-
-        return False  # Required for GLib.idle_add
+        GLib.idle_add(self._create_tab, tab_name)
 
     def unhide_tab(self, tab_name):
-        """Unhide a previously hidden tab"""
-        # Always create a fresh real tab instance when unhiding
-        try:
-            tab_classes = {
-                "Bluetooth": BluetoothTab,
-                "Volume": VolumeTab,
-                "Wi-Fi": WiFiTab,
-                "Battery": BatteryTab,
-                "Display": DisplayTab,
-                "Power": PowerTab,
-                "Autostart": AutostartTab,
-                "USBGuard": USBGuardTab
-            }
-
-            if tab_name in tab_classes:
-                self.logging.log(LogLevel.Info, f"Creating or unhiding tab: {tab_name}")
-                tab = tab_classes[tab_name](self.logging, self.txt)
-                self.tabs[tab_name] = tab
-
-                # Special handling for Power tab
-                if tab_name == "Power":
-                    self.connect("key-press-event", tab.on_key_press)
-                    tab.is_visible = self.minimal_mode
-            else:
-                self.logging.log(LogLevel.Warn, f"Cannot unhide non-existent tab: {tab_name}")
-                return
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Failed to create tab {tab_name}: {e}")
+        if tab_name not in self.tab_classes:
+            self.logging.log(LogLevel.Warn, f"Cannot unhide unknown tab: {tab_name}")
             return
 
-        # Update visibility setting and ensure it persists
-        if "visibility" not in self.settings:
-            self.settings["visibility"] = {}
-        self.settings["visibility"][tab_name] = True
-
-        # Special handling for Bluetooth tab to ensure persistence
-        if tab_name == "Bluetooth":
-            self.settings["bluetooth_visible"] = True
-
+        self.settings.setdefault("visibility", {})[tab_name] = True
         save_settings(self.settings, self.logging)
 
-        # Insert or replace placeholder with the real tab
-        try:
-            tab.show_all()
-            if tab_name in self.tab_pages:
-                # Replace existing placeholder
-                page_num = self.tab_pages[tab_name]
-                self.notebook.remove_page(page_num)
-                new_page_num = self.notebook.insert_page(
-                    tab,
-                    self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
-                    page_num
-                )
-                self.tab_pages[tab_name] = new_page_num
-                self.tabs[tab_name] = tab
-                self.notebook.set_current_page(new_page_num)
-            else:
-                # Insert as new tab
+        if tab_name in self.tabs:
+            tab = self.tabs[tab_name]
+            if self.notebook.page_num(tab) < 0:
                 page_num = self.notebook.append_page(
                     tab,
-                    self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name))
+                    self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
                 )
                 self.tab_pages[tab_name] = page_num
-                self.tabs[tab_name] = tab
-                self.notebook.set_current_page(page_num)
+            self.apply_tab_order()
+            self.notebook.set_current_page(self.notebook.page_num(tab))
+            return
 
-            # Special handling for WiFi tab to load networks
-            if tab_name == "Wi-Fi" and hasattr(tab, 'load_networks'):
-                tab.load_networks()
+        try:
+            tab = self.tab_classes[tab_name](self.logging, self.txt)
+            if tab_name == "Power":
+                tab.minimal_mode = self.minimal_mode
+                tab.is_visible = self.minimal_mode
+            tab.show_all()
+        except Exception as error:  # noqa: BLE001 - report tab construction failures
+            self.logging.log(LogLevel.Error, f"Failed to create tab {tab_name}: {error}")
+            return
 
-            # Special handling for Bluetooth tab to ensure visibility
-            if tab_name == "Bluetooth":
-                tab.set_visible(True)
-                tab.show_all()
-
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Error unhiding tab {tab_name}: {e}")
+        self.tabs[tab_name] = tab
+        self._loaded_tabs.add(tab_name)
+        page_num = self.notebook.append_page(
+            tab,
+            self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
+        )
+        self.tab_pages[tab_name] = page_num
+        self.apply_tab_order()
+        self.notebook.set_current_page(self.notebook.page_num(tab))
 
     def apply_tab_visibility(self):
         """Apply tab visibility settings"""
         self.apply_tab_visibility_with_order()
 
     def apply_tab_visibility_with_order(self, newly_unhidden_tab=None):
-        """Apply tab visibility settings with optional tab ordering"""
         visibility = self.settings.get("visibility", {})
-        tab_order = self.settings.get("tab_order", [])
-        
-        # Iterate through all tabs
         for tab_name, tab in self.tabs.items():
-            # Default to showing tab if no setting exists
             should_show = visibility.get(tab_name, True)
-            # Get the current position if it exists
-            page_num = -1
-            for i in range(self.notebook.get_n_pages()):
-                if self.notebook.get_nth_page(i) == tab:
-                    page_num = i
-                    break
-            
-            # Apply visibility
-            if should_show and page_num == -1:
-                # Need to add the tab
-                tab.show_all()  # Ensure tab is visible
-                page_num = self.notebook.append_page(
+            page_num = self.notebook.page_num(tab)
+            if should_show and page_num < 0:
+                self.notebook.append_page(
                     tab,
                     self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
                 )
-                self.tab_pages[tab_name] = page_num
-                
-                # If this is a newly unhidden tab, reorder it properly
-                if tab_name == newly_unhidden_tab and tab_name in tab_order:
-                    target_pos = tab_order.index(tab_name)
-                    # Count only visible tabs before this one
-                    visible_count = 0
-                    for t in tab_order[:target_pos]:
-                        if t in self.tabs and visibility.get(t, True):
-                            visible_count += 1
-                    if page_num != visible_count:
-                        self.notebook.reorder_child(tab, visible_count)
-                        # Update page numbers
-                        self.tab_pages[tab_name] = visible_count
-                        for name, num in self.tab_pages.items():
-                            if name != tab_name and num >= visible_count and num < page_num:
-                                self.tab_pages[name] = num + 1
-                
-                self.notebook.show_all()  # Ensure notebook updates
-            elif not should_show and page_num != -1:
-                # Need to remove the tab
+            elif not should_show and page_num >= 0:
                 self.notebook.remove_page(page_num)
-                # Update page numbers for tabs after this one
-                for name, num in self.tab_pages.items():
-                    if num > page_num:
-                        self.tab_pages[name] = num - 1
-                # Remove from tab_pages
-                if tab_name in self.tab_pages:
-                    del self.tab_pages[tab_name]
+
+        self._sync_tab_pages()
+        if newly_unhidden_tab is not None:
+            self.apply_tab_order()
 
     def apply_tab_order(self):
-        """Apply tab order settings"""
-        # Get current tab order from settings or use default
-        tab_order = self.settings.get(
-            "tab_order", ["Volume", "Wi-Fi", "Bluetooth", "Battery", "Display", "Power", "Autostart", "USBGuard"]
-        )
-
-        # Make sure all tabs are present in the tab_order
-        for tab_name in self.tabs.keys():
-            if tab_name not in tab_order:
-                if tab_name == "Autostart":
-                    # Find the position of USBGuard
-                    if "USBGuard" in tab_order:
-                        autostart_index = tab_order.index("USBGuard")
-                        tab_order.insert(autostart_index, tab_name)
-                    else:
-                        tab_order.append(tab_name)
-                elif tab_name == "USBGuard":
-                    tab_order.append(tab_name)
-                else:
-                    tab_order.append(tab_name)
-
-        # Update the settings with the modified order
+        tab_order = self._normalized_tab_order()
         self.settings["tab_order"] = tab_order
 
-        # Log the desired tab order
-        self.logging.log(LogLevel.Debug, f"Applying tab order: {tab_order}")
+        target = 0
+        for tab_name in tab_order:
+            tab = self.tabs.get(tab_name)
+            if tab is None or self.notebook.page_num(tab) < 0:
+                continue
+            self.notebook.reorder_child(tab, target)
+            target += 1
 
-        # Clear the tab_pages mapping
-        self.tab_pages = {}
-
-        # Remove all tabs from the notebook while preserving them
-        tab_widgets = {}
-        for tab_name, tab in self.tabs.items():
-            for i in range(self.notebook.get_n_pages()):
-                if self.notebook.get_nth_page(i) == tab:
-                    self.notebook.remove_page(i)
-                    tab_widgets[tab_name] = tab
-                    break
-
-        # Re-add tabs in the correct order
-        for i, tab_name in enumerate(tab_order):
-            if tab_name in self.tabs and tab_name in tab_widgets:
-                # Add tab to notebook with proper label
-                page_num = self.notebook.append_page(
-                    self.tabs[tab_name],
-                    self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name))
-                )
-                self.tab_pages[tab_name] = page_num
-                self.logging.log(LogLevel.Debug, f"Tab {tab_name} added at position {page_num}")
-
-        # Show all tabs
+        self._sync_tab_pages()
         self.notebook.show_all()
 
     def get_icon_for_tab(self, tab_name):
-        """Get icon name for a tab"""
-        if hasattr(self, '_icon_cache'):
-            cached = self._icon_cache.get(tab_name.lower())
-            if cached:
-                return cached
-                
         icons = {
             "Volume": "audio-volume-high-symbolic",
             "Wi-Fi": "network-wireless-symbolic",
             "Bluetooth": "bluetooth-symbolic",
             "Battery": "battery-good-symbolic",
             "Display": "video-display-symbolic",
-            "Settings": "preferences-system-symbolic", 
+            "Settings": "preferences-system-symbolic",
             "Power": "system-shutdown-symbolic",
             "Autostart": "system-run-symbolic",
             "USBGuard": "drive-removable-media-symbolic",
         }
-        icon_name = icons.get(tab_name, "application-x-executable-symbolic")
-        if hasattr(self, '_icon_cache'):
-            self._icon_cache[tab_name.lower()] = icon_name
-        return icon_name
+        return icons.get(tab_name, "application-x-executable-symbolic")
 
     def create_settings_button(self):
         """Create settings button in the notebook action area"""
@@ -921,7 +467,7 @@ class BetterControl(Gtk.Window):
         app_name_label.set_justify(Gtk.Justification.CENTER)
         box.pack_start(app_name_label, False, False, 0)
 
-        version_label = Gtk.Label(label="Version: v6.12.2")
+        version_label = Gtk.Label(label=f"Version: v{__version__}")
         version_label.set_justify(Gtk.Justification.CENTER)
         box.pack_start(version_label, False, False, 0)
 
@@ -990,35 +536,12 @@ class BetterControl(Gtk.Window):
             traceback.print_exc()
 
     def on_tab_visibility_changed(self, widget, tab_name, visible):
-        """Handle tab visibility changed signal from settings tab"""
+        self.settings.setdefault("visibility", {})[tab_name] = visible
+        save_settings(self.settings, self.logging)
         if visible:
             self.unhide_tab(tab_name)
         else:
-            # Update settings
-            if "visibility" not in self.settings:
-                self.settings["visibility"] = {}
-            self.settings["visibility"][tab_name] = False
-            save_settings(self.settings, self.logging)
-
-            # Remove tab or placeholder immediately if it exists
-            if tab_name in self.tabs:
-                tab_widget = self.tabs[tab_name]
-                if tab_widget is not None:
-                    page_num = -1
-                    # Find current page number
-                    for i in range(self.notebook.get_n_pages()):
-                        if self.notebook.get_nth_page(i) == tab_widget:
-                            page_num = i
-                            break
-
-                    if page_num != -1:
-                        self.notebook.remove_page(page_num)
-                        # Update tab_pages mapping
-                        for name, num in list(self.tab_pages.items()):
-                            if num > page_num:
-                                self.tab_pages[name] = num - 1
-                        if tab_name in self.tab_pages:
-                            del self.tab_pages[tab_name]
+            self.apply_tab_visibility_with_order()
 
     def on_tab_order_changed(self, widget, tab_order):
         """Handle tab order changed signal from settings tab"""
@@ -1035,26 +558,22 @@ class BetterControl(Gtk.Window):
         else:
             self.notebook.set_tab_pos(Gtk.PositionType.TOP)
 
-        for tab_name, tab in self.tabs.items():
-            page_num = self.tab_pages.get(tab_name)
-            if page_num is not None:
-                tab_label = self.notebook.get_tab_label(tab)
-                if tab_label:
-                    new_label = self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name))
-                    self.notebook.set_tab_label(tab, new_label)
+        self._refresh_tab_labels()
 
     def on_vertical_tabs_icon_only_changed(self, widget, active):
         """Handle vertical tabs icon-only toggled signal from settings tab"""
         self.settings["vertical_tabs_icon_only"] = active
         save_settings(self.settings, self.logging)
 
+        self._refresh_tab_labels()
+
+    def _refresh_tab_labels(self) -> None:
         for tab_name, tab in self.tabs.items():
-            page_num = self.tab_pages.get(tab_name)
-            if page_num is not None:
-                tab_label = self.notebook.get_tab_label(tab)
-                if tab_label:
-                    new_label = self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name))
-                    self.notebook.set_tab_label(tab, new_label)
+            if self.notebook.page_num(tab) >= 0:
+                self.notebook.set_tab_label(
+                    tab,
+                    self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
+                )
 
     def create_tab_label(self, text: str, icon_name: str) -> Gtk.Box:
         """Create a tab label with icon and optionally text based on vertical_tabs and vertical_tabs_icon_only settings
@@ -1082,88 +601,61 @@ class BetterControl(Gtk.Window):
 
 
     def on_tab_switched(self, notebook, page, page_num):
-        """Handle tab switching"""
-
-        # Apply animation to the new tab
         current_page = notebook.get_nth_page(page_num)
-        if current_page:
-            # Add fade-in animation class
-            current_page.get_style_context().add_class("fade-in")
+        if current_page is None:
+            return
+        current_page.get_style_context().add_class("fade-in")
 
-            # Remove the animation class after it completes
-            def remove_animation_class():
-                if current_page and not current_page.get_parent() is None:
-                    current_page.get_style_context().remove_class("fade-in")
-                return False
+        def remove_animation_class():
+            if current_page.get_parent() is not None:
+                current_page.get_style_context().remove_class("fade-in")
+            return False
 
-            # Schedule class removal after animation duration
-            GLib.timeout_add(350, remove_animation_class)
+        GLib.timeout_add(350, remove_animation_class)
 
-        # Update tab visibility status
-        for tab_name, tab in self.tabs.items():
-            # Check if this tab is at the current page number
-            is_visible = self.tab_pages.get(tab_name) == page_num
-
-            # If tab has tab_visible property (WiFi tab), update it
-            if hasattr(tab, 'tab_visible'):
-                tab.tab_visible = is_visible
-
-            # Update window title in minimal mode
-            if is_visible and self.minimal_mode:
-                # Use translated tab name in window title
-                translated_tab_name = self.tab_name_mapping.get(tab_name, tab_name) if hasattr(self, 'tab_name_mapping') else tab_name
-                self.set_title(f"Better Control - {translated_tab_name}")
+        tab_name = self._tab_name_for_widget(current_page)
+        if tab_name is None:
+            return
+        for name, tab in self.tabs.items():
+            if hasattr(tab, "tab_visible"):
+                tab.tab_visible = name == tab_name
+        if self.minimal_mode:
+            translated = self.tab_name_mapping.get(tab_name, tab_name)
+            self.set_title(f"Better Control - {translated}")
 
     def on_notebook_key_press(self, widget, event):
-        """Prevent tab selection with Tab key"""
-        # Get keyval from event
-        keyval = event.keyval
-        # Prevent Tab key (65289) and Shift+Tab (65056)
-        if keyval in (65289, 65056):
-            # Stop propagation of the event
-            return True  # Event handled, don't propagate
-        return False  # Let other handlers process the event
+        return False
 
     def on_key_press(self, widget, event):
-        """Prevent tab selection globally"""
-        keyval = event.keyval
         state = event.state
+        control = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
 
-        # Check if Power tab exists and handle its keys globally
-        if "Power" in self.tabs:
-            power_tab = self.tabs["Power"]
-            from better_control.ui.tabs.power_tab import PowerTab
-            if isinstance(power_tab, PowerTab):
-                # Always let Power tab handle keys first, regardless of which tab is active
-                if power_tab.on_key_press(widget, event):
-                    return True
-
-        # In minimal mode, we want to let the active tab handle key events first
-        if self.minimal_mode:
-            # Get the current page
-            current_page = self.notebook.get_current_page()
-            if current_page >= 0:
-                # Get the widget at the current page
-                child = self.notebook.get_nth_page(current_page)
-                if child and hasattr(child, 'on_key_press') and child != self.tabs.get("Power"):
-                    # Let the tab handle the key press first
-                    self.logging.log(LogLevel.Debug, f"Forwarding key press to tab in minimal mode")
-                    # If the tab handles it, don't process further
-                    if child.on_key_press(widget, event):
-                        return True
-
-        if keyval in (65289, 65056):  # Tab and Shift+Tab
-            return True  # Stop propagation
-        # on shift + s show settings dialog
-        if keyval in (115, 83) and state & Gdk.ModifierType.SHIFT_MASK and not self.minimal_mode:
-            # show settings dialog
-            self.toggle_settings_panel(None)
-            return True
-        #  ctrl + q or q will quit the application
-        if keyval in (113, 81) or  (keyval == 113 and state & Gdk.ModifierType.CONTROL_MASK):
-            self.logging.log(LogLevel.Info, "Application quitted")
+        if control and event.keyval in (Gdk.KEY_q, Gdk.KEY_Q):
+            self.logging.log(LogLevel.Info, "Application quit shortcut pressed")
             Gtk.main_quit()
-        return False  # Let other handlers process the event
+            return True
+
+        if control and shift and event.keyval in (Gdk.KEY_s, Gdk.KEY_S):
+            if not self.minimal_mode:
+                self.toggle_settings_panel(None)
+            return True
+
+        power_tab = self.tabs.get("Power")
+        if isinstance(power_tab, PowerTab) and power_tab.on_key_press(widget, event):
+            return True
+
+        if self.minimal_mode:
+            current = self.notebook.get_nth_page(self.notebook.get_current_page())
+            if (
+                current is not None
+                and current is not power_tab
+                and hasattr(current, "on_key_press")
+                and current.on_key_press(widget, event)
+            ):
+                return True
+
+        return False
 
     def on_focus_in(self, widget, event):
         self._had_focus = True
@@ -1220,111 +712,15 @@ class BetterControl(Gtk.Window):
         GLib.idle_add(toggle_window_visibility)
 
     def on_destroy(self, window):
-        """Thread-safe window destruction with initialization check"""
-        if self._is_destroyed or not hasattr(self, '_initialized') or not self._initialized:
+        if getattr(self, "_is_destroyed", False):
             return
-            
-        with self._destroy_lock:
-            self._is_destroyed = True
-            self.logging.log(LogLevel.Info, "Application shutting down")
-
-            # Phase 1: Stop background operations
-            try:
-                if hasattr(self, '_tab_creation_lock') and hasattr(self, 'tabs_thread_running'):
-                    with self._tab_creation_lock:
-                        self.tabs_thread_running = False
-            except:
-                pass
-
-            # Phase 2: Clean up children
-            try:
-                for child in self.get_children():
-                    try:
-                        child.destroy()
-                    except:
-                        pass
-            except:
-                pass
-
-            # Phase 3: Final cleanup
-            try:
-                if Gtk.main_level() > 0:
-                    GLib.idle_add(Gtk.main_quit)
-            except:
-                pass
-
-        # Ensure USBGuard is in the tab_order setting before saving
-        if "tab_order" in self.settings:
-            tab_order = self.settings["tab_order"]
-            # Make sure all known tabs are included
-            all_tabs = ["Volume", "Wi-Fi", "Bluetooth", "Battery", "Display", "Power", "Autostart", "USBGuard"]
-            for tab_name in all_tabs:
-                if tab_name not in tab_order:
-                    # If we're adding USBGuard for the first time, put it at the end
-                    if tab_name == "USBGuard":
-                        tab_order.append(tab_name)
-                    else:
-                        tab_order.append(tab_name)
-            self.settings["tab_order"] = tab_order
-
-        # Always load the latest settings from disk to ensure we have the most recent language setting
-        latest_settings = load_settings(self.logging)
-        if "language" in latest_settings:
-            # Update our in-memory settings with the latest language setting from disk
-            self.logging.log(LogLevel.Info, f"Using latest language setting from disk: {latest_settings['language']}")
-            self.settings["language"] = latest_settings["language"]
-        elif "language" in self.settings:
-            self.logging.log(LogLevel.Info, f"Using language setting from memory: {self.settings['language']}")
-        else:
-            self.logging.log(LogLevel.Warn, "No language setting found in memory or on disk")
-
-        # Signal all tabs to clean up their resources
-        for tab_name, tab in self.tabs.items():
-            if hasattr(tab, 'on_destroy'):
-                try:
-                    tab.on_destroy(None)
-                except Exception as e:
-                    self.logging.log(LogLevel.Error, f"Error destroying {tab_name} tab: {e}")
-
-        # Stop any monitoring threads
-        if hasattr(self, "monitor_pulse_events_running"):
-            self.monitor_pulse_events_running = False
-        if hasattr(self, "load_networks_thread_running"):
-            self.load_networks_thread_running = False
-
-        # Ensure logging is set up
-        if not hasattr(self, "logging") or not self.logging:
-            self.logging = logging.getLogger("BetterControl")
-            handler = logging.StreamHandler(sys.__stdout__)
-            handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s]: %(message)s", "%H:%M:%S"))
-            self.logging.addHandler(handler)
-            self.logging.setLevel(logging.Info)
-
-        # Log the final settings before saving
-        self.logging.log(LogLevel.Info, f"Final settings keys before saving: {list(self.settings.keys())}")
-        if "language" in self.settings:
-            self.logging.log(LogLevel.Info, f"Final language setting before saving: {self.settings['language']}")
-
-        # Save settings in a separate thread to avoid blocking
+        self._is_destroyed = True
+        self.logging.log(LogLevel.Info, "Application shutting down")
         try:
-            # Use a direct call to save_settings instead of a thread to ensure it completes
-            self.logging.log(LogLevel.Info, "Saving settings directly to ensure completion")
+            self.settings["tab_order"] = self._normalized_tab_order()
             save_settings(self.settings, self.logging)
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Error saving settings: {e}")
-
-        self.logging.log(LogLevel.Info, "Application shutdown complete")
-
-        # Close any file descriptors
-        if hasattr(self.logging, "flush"):
-            self.logging.flush()
-
-        # Use try/except to avoid errors during shutdown
-        try:
-            sys.stdout = open('/dev/null', 'w')
-            sys.stderr = open('/dev/null', 'w')
-        except Exception:
-            pass
-
-        # Let GTK know we're quitting
-        Gtk.main_quit()
+        except Exception as error:  # noqa: BLE001 - shutdown must continue
+            self.logging.log(LogLevel.Error, f"Could not save settings on exit: {error}")
+        self.logging.flush()
+        if Gtk.main_level() > 0:
+            Gtk.main_quit()

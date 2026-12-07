@@ -4,11 +4,16 @@ import gi # type: ignore
 
 from better_control.core.translations import Translation  # type: ignore
 gi.require_version('Gtk', '3.0')
-import subprocess
-import json
-import os
 from gi.repository import Gtk, GLib, Gdk  # type: ignore
 from better_control.core.logger import LogLevel, Logger
+from better_control.services.power import (
+    DEFAULT_COMMANDS,
+    DEFAULT_COLORS,
+    DESTRUCTIVE_ACTIONS,
+    execute_command,
+    load_power_settings,
+    save_power_settings,
+)
 
 
 def _is_light_theme():
@@ -43,9 +48,7 @@ class PowerTab(Gtk.Box):
             self.is_visible = False
             self.minimal_mode = False
 
-            # Set default button visibility
-            self.config_file = os.path.expanduser("~/.config/better-control/power_settings.json")
-            self.active_buttons = self._load_settings()
+            self.active_buttons = load_power_settings(self.logging)
             self.custom_commands = self.active_buttons.get("commands", {})
             self.custom_colors = self.active_buttons.get("colors", {})
             self.custom_shortcuts = self.active_buttons.get("shortcuts", {})
@@ -202,35 +205,8 @@ class PowerTab(Gtk.Box):
             # Add CSS for styling
             self._add_css()
 
-            # Setup key event handling
             self.set_can_focus(True)
             self.grab_focus()
-
-            # Connect to key-press-event at window level to ensure it works
-            # We need to get the toplevel window to attach the event
-            GLib.timeout_add(200, self._setup_key_handler)
-
-    def _setup_key_handler(self):
-        """Set up keyboard handler with a small delay to ensure window is ready"""
-        # Get the toplevel window
-        toplevel = self.get_toplevel()
-        if toplevel and isinstance(toplevel, Gtk.Window):
-            self.logging.log(LogLevel.Debug, "Setting up key handler on window")
-
-            # Connect to key-press-event at window level
-            handler_id = toplevel.connect("key-press-event", self.on_key_press)
-            self.logging.log(LogLevel.Info, f"Connected key handler with ID: {handler_id}")
-
-            # Try to grab focus
-            self.grab_focus()
-
-            # Check if we're in minimal mode
-            if hasattr(toplevel, "options"):
-                self.minimal_mode = toplevel.options.minimal
-                if self.minimal_mode:
-                    self.is_visible = True
-                    self.logging.log(LogLevel.Info, "Power tab in minimal mode, keybindings always active")
-        return False  # Don't call again
 
     def on_mapped(self, widget):
         """Called when the widget becomes visible"""
@@ -258,8 +234,18 @@ class PowerTab(Gtk.Box):
         if not self.minimal_mode and not self.is_visible:
             return False
 
-        keyval = event.keyval
-        keychar = chr(keyval).lower()
+        blocked = (
+            Gdk.ModifierType.CONTROL_MASK
+            | Gdk.ModifierType.MOD1_MASK
+            | Gdk.ModifierType.SUPER_MASK
+        )
+        if event.state & blocked:
+            return False
+
+        unicode_value = Gdk.keyval_to_unicode(event.keyval)
+        if not unicode_value:
+            return False
+        keychar = chr(unicode_value).lower()
 
         for option in self.power_options:
             option_id = option["id"]
@@ -271,89 +257,9 @@ class PowerTab(Gtk.Box):
             if keychar == shortcut:
                 self.logging.log(LogLevel.Info, f"Shortcut triggered for {option['label']}")
                 option["callback"](None)
-                self._close_application()
                 return True
 
         return False
-
-    def _load_settings(self):
-        """Load power menu button settings"""
-        default_shortcuts = {}
-        for option in [
-            {"id": "lock", "default_shortcut": "l"},
-            {"id": "logout", "default_shortcut": "o"},
-            {"id": "suspend", "default_shortcut": "s"},
-            {"id": "hibernate", "default_shortcut": "h"},
-            {"id": "reboot", "default_shortcut": "r"},
-            {"id": "shutdown", "default_shortcut": "p"}
-        ]:
-            default_shortcuts[option["id"]] = option["default_shortcut"]
-
-        default_settings = {
-            "lock": True,
-            "logout": True,
-            "suspend": True,
-            "hibernate": True,
-            "reboot": True,
-            "shutdown": True,
-            "commands": {
-                "lock": "loginctl lock-session",
-                "logout": "loginctl terminate-user $USER",
-                "suspend": "systemctl suspend",
-                "hibernate": "systemctl hibernate",
-                "reboot": "systemctl reboot",
-                "shutdown": "systemctl poweroff"
-            },
-            "colors": {
-                "lock": "#4A90D9",
-                "logout": "#729FCF",
-                "suspend": "#8DB67A",
-                "hibernate": "#AD7FA8",
-                "reboot": "#F8C146",
-                "shutdown": "#EF5350"
-            },
-            "shortcuts": default_shortcuts,
-            "show_keybinds": True
-        }
-
-        try:
-            # Ensure directory exists
-            os.makedirs(os.path.dirname(self.config_file), exist_ok=True)
-
-            if os.path.exists(self.config_file):
-                with open(self.config_file, 'r') as f:
-                    settings = json.load(f)
-
-                    # Ensure commands exist in settings
-                    if "commands" not in settings:
-                        settings["commands"] = default_settings["commands"]
-
-                    # Ensure shortcuts exist in settings
-                    if "shortcuts" not in settings:
-                        settings["shortcuts"] = default_settings["shortcuts"]
-
-                    # Ensure show_keybinds exists in settings
-                    if "show_keybinds" not in settings:
-                        settings["show_keybinds"] = default_settings["show_keybinds"]
-
-                    return settings
-            else:
-                # Create default settings file
-                with open(self.config_file, 'w') as f:
-                    json.dump(default_settings, f, indent=2)
-                return default_settings
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Failed to load power settings: {e}")
-            return default_settings
-
-    def _save_settings(self):
-        """Save power menu button settings"""
-        try:
-            with open(self.config_file, 'w') as f:
-                json.dump(self.active_buttons, f, indent=2)
-            self.logging.log(LogLevel.Info, "Power menu settings saved")
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Failed to save power settings: {e}")
 
     def _build_power_grid(self):
         """Build the power buttons grid based on active buttons"""
@@ -595,15 +501,7 @@ class PowerTab(Gtk.Box):
                     option_id = option["id"]
 
                     # determine default
-                    defaults_map = {
-                        "lock": "loginctl lock-session",
-                        "logout": "loginctl terminate-user $USER",
-                        "suspend": "systemctl suspend",
-                        "hibernate": "systemctl hibernate",
-                        "reboot": "systemctl reboot",
-                        "shutdown": "systemctl poweroff",
-                    }
-                    default_cmd = defaults_map.get(option_id, "")
+                    default_cmd = DEFAULT_COMMANDS.get(option_id, "")
 
                     current_cmd = self.active_buttons.get("commands", {}).get(option_id, default_cmd)
 
@@ -672,15 +570,7 @@ class PowerTab(Gtk.Box):
                 for idx, option in enumerate(self.power_options):
                     option_id = option["id"]
 
-                    defaults_map = {
-                        "lock": "#4A90D9",
-                        "logout": "#729FCF",
-                        "suspend": "#8DB67A",
-                        "hibernate": "#AD7FA8",
-                        "reboot": "#F8C146",
-                        "shutdown": "#EF5350",
-                    }
-                    default_color = defaults_map.get(option_id, "#888888")
+                    default_color = DEFAULT_COLORS.get(option_id, "#888888")
                     current_color = self.custom_colors.get(option_id, default_color)
 
                     label_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
@@ -828,7 +718,7 @@ class PowerTab(Gtk.Box):
         # Update power options with new shortcuts
         self._update_power_options_shortcuts()
 
-        self._save_settings()
+        save_power_settings(self.active_buttons, self.logging)
 
         # Rebuild the grid to show updated shortcut labels
         self._build_power_grid()
@@ -941,20 +831,6 @@ class PowerTab(Gtk.Box):
 
         return button
 
-    def _execute_command(self, command):
-        """Execute a custom command"""
-        try:
-            # Handle special case for USER substitution
-            if "$USER" in command:
-                import os
-                username = os.environ.get('USER', os.environ.get('USERNAME', ''))
-                command = command.replace("$USER", username)
-
-            self.logging.log(LogLevel.Info, f"Executing command: {command}")
-            subprocess.Popen(command.split())
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Failed to execute command: {e}")
-
     def _close_application(self):
         """Close the application"""
         window = self.get_toplevel()
@@ -962,53 +838,74 @@ class PowerTab(Gtk.Box):
             self.logging.log(LogLevel.Info, "Closing application after power action")
             GLib.timeout_add(100, window.close)
 
+    def _run_action(self, action: str) -> None:
+        command = self.custom_commands.get(action, DEFAULT_COMMANDS.get(action, ""))
+        if action in DESTRUCTIVE_ACTIONS:
+            self._confirm_action(action, command)
+        else:
+            self._execute_command(command)
+
+    def _execute_command(self, command: str) -> None:
+        if execute_command(command, self.logging):
+            self._close_application()
+
+    def _confirm_action(self, action: str, command: str) -> None:
+        labels = {
+            "logout": getattr(self.txt, "power_menu_logout", "Logout"),
+            "reboot": getattr(self.txt, "power_menu_reboot", "Reboot"),
+            "shutdown": getattr(self.txt, "power_menu_shutdown", "Shutdown"),
+        }
+        action_label = labels.get(action, action)
+        dialog = Gtk.MessageDialog(
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.NONE,
+            text=getattr(self.txt, "power_confirm_title", "Confirm action"),
+        )
+        dialog.format_secondary_text(
+            getattr(
+                self.txt,
+                "power_confirm_message",
+                "Are you sure you want to {action}?",
+            ).format(action=action_label.lower())
+        )
+        dialog.add_button(
+            getattr(self.txt, "power_confirm_cancel", "Cancel"),
+            Gtk.ResponseType.CANCEL,
+        )
+        dialog.add_button(
+            getattr(self.txt, "power_confirm_ok", "Confirm"),
+            Gtk.ResponseType.OK,
+        )
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        window = self.get_toplevel()
+        if isinstance(window, Gtk.Window):
+            dialog.set_transient_for(window)
+
+        def on_response(widget, response):
+            widget.destroy()
+            if response == Gtk.ResponseType.OK:
+                self._execute_command(command)
+
+        dialog.connect("response", on_response)
+        dialog.show_all()
+
     def on_lock_clicked(self, widget):
-        """Handle lock button click"""
-        command = self.custom_commands.get("lock", "loginctl lock-session")
-        self.logging.log(LogLevel.Info, f"Lock button clicked, running: {command}")
-        self._execute_command(command)
-        # Close application after executing command
-        self._close_application()
+        self._run_action("lock")
 
     def on_logout_clicked(self, widget):
-        """Handle logout button click"""
-        command = self.custom_commands.get("logout", "loginctl terminate-user $USER")
-        self.logging.log(LogLevel.Info, f"Logout button clicked, running: {command}")
-        self._execute_command(command)
-        # Close application after executing command
-        self._close_application()
+        self._run_action("logout")
 
     def on_suspend_clicked(self, widget):
-        """Handle suspend button click"""
-        command = self.custom_commands.get("suspend", "systemctl suspend")
-        self.logging.log(LogLevel.Info, f"Suspend button clicked, running: {command}")
-        self._execute_command(command)
-        # Close application after executing command
-        self._close_application()
+        self._run_action("suspend")
 
     def on_hibernate_clicked(self, widget):
-        """Handle hibernate button click"""
-        command = self.custom_commands.get("hibernate", "systemctl hibernate")
-        self.logging.log(LogLevel.Info, f"Hibernate button clicked, running: {command}")
-        self._execute_command(command)
-        # Close application after executing command
-        self._close_application()
+        self._run_action("hibernate")
 
     def on_reboot_clicked(self, widget):
-        """Handle reboot button click"""
-        command = self.custom_commands.get("reboot", "systemctl reboot")
-        self.logging.log(LogLevel.Info, f"Reboot button clicked, running: {command}")
-        self._execute_command(command)
-        # Close application after executing command
-        self._close_application()
+        self._run_action("reboot")
 
     def on_shutdown_clicked(self, widget):
-        """Handle shutdown button click"""
-        command = self.custom_commands.get("shutdown", "systemctl poweroff")
-        self.logging.log(LogLevel.Info, f"Shutdown button clicked, running: {command}")
-        self._execute_command(command)
-        # Close application after executing command
-        self._close_application()
+        self._run_action("shutdown")
 
     def _hex_to_rgba(self, hex_color):
         """Convert hex color to RGBA color"""

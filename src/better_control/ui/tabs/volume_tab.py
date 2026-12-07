@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 
 import gi  # type: ignore
-import subprocess
 import threading
 import time
 
@@ -12,6 +11,8 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib  # type: ignore
 
 from better_control.services.volume import (
+    get_default_sink,
+    get_default_source,
     get_volume,
     set_volume,
     get_mute_state,
@@ -145,8 +146,7 @@ class VolumeTab(Gtk.Box):
         self.update_interval_bluetooth = 1
         add_audio_routing_callback(self._audio_device_changed_cb, logging)
 
-        # Connect destroy signal for proper cleanup
-        self.connect_destroy_signal()
+        self.connect("destroy", self.on_destroy)
 
     def create_output_tab(self):
         """Create speaker/output device tab"""
@@ -640,7 +640,7 @@ class VolumeTab(Gtk.Box):
             self.logging.log(LogLevel.Info, "Updating audio device lists...")
 
             # Get the currently active sink
-            current_sink = subprocess.getoutput("pactl get-default-sink").strip()
+            current_sink = get_default_sink(self.logging)
             self.logging.log(
                 LogLevel.Info, f"Current active output sink: {current_sink}"
             )
@@ -670,7 +670,7 @@ class VolumeTab(Gtk.Box):
                     self.output_combo.set_active(0)  # Default to first item
 
             # Get the currently active input source (microphone)
-            current_source = subprocess.getoutput("pactl get-default-source").strip()
+            current_source = get_default_source(self.logging)
             self.logging.log(
                 LogLevel.Info, f"Current active input source: {current_source}"
             )
@@ -1034,7 +1034,7 @@ class VolumeTab(Gtk.Box):
 
                         # Verify the change took effect
                         # This check should also be non-blocking or handled carefully
-                        new_sink_check_output = subprocess.getoutput("pactl get-default-sink").strip()
+                        new_sink_check_output = get_default_sink(self.logging)
                         if new_sink_check_output != device_id:
                             self.logging.log(
                                 LogLevel.Error,
@@ -1321,21 +1321,10 @@ class VolumeTab(Gtk.Box):
 
         self.mic_app_box.show_all()
 
-    def connect_destroy_signal(self):
-        """Connect to the destroy signal to clean up resources when the widget is destroyed"""
-
-        def on_destroy(*args):
-            self.logging.log(
-                LogLevel.Info, "Volume tab is being destroyed, cleaning up resources"
-            )
-            self.stop_pulse_monitoring()
-
-        self.connect("destroy", on_destroy)
-
     def _on_audio_device_changed(self, sink_name):
         """Callback when audio routing changes"""
         current_time = time.time()
-        if current_time > self.last_bluetooth_device_update_time + self.update_interval_bluetooth:
+        if current_time < self.last_bluetooth_device_update_time + self.update_interval_bluetooth:
             return
 
         self.last_bluetooth_device_update_time = current_time
@@ -1351,7 +1340,8 @@ class VolumeTab(Gtk.Box):
         self.logging.log(LogLevel.Debug, "Volume tab resources cleaned up")
 
     def on_destroy(self, widget):
-        """Clean up resources when tab is destroyed"""
+        """Clean up resources when tab is destroyed."""
+        self._is_being_destroyed = True
         self.stop_pulse_monitoring()
 
         # Remove audio device change callback

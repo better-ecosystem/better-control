@@ -10,13 +10,17 @@ CONFIG_FILES = [
     Path.home() / ".config/sway/autostart"
 ]
 
-def get_sway_startup_apps():
-    """Get apps started using exec  in Sway"""
+def get_sway_startup_apps(logger=None):
+    """Get apps started with exec in Sway."""
     startup_apps = {}
     for sway_config in CONFIG_FILES:
         if sway_config.exists():
-            with open(sway_config, "r") as f:
-                lines = f.readlines()
+            try:
+                lines = sway_config.read_text(encoding="utf-8").splitlines(keepends=True)
+            except OSError as error:
+                if logger is not None:
+                    logger.log(LogLevel.Warn, f"Could not read {sway_config}: {error}")
+                continue
             for i, line in enumerate(lines):
                 stripped = line.strip()
                 # this is a workaround for sway files
@@ -44,31 +48,30 @@ def get_sway_startup_apps():
                         }
     return startup_apps
 
-def toggle_sway_startup(command):
-    """Toggle the startup app in sway"""
-    apps  = get_sway_startup_apps()
+def toggle_sway_startup(command, logger=None):
+    """Toggle a startup command in the Sway configuration."""
+    apps = get_sway_startup_apps(logger)
     if command not in apps:
-        (f"Command '{command}' not found in Sway autostart apps.")
-        return
-    
+        if logger is not None:
+            logger.log(LogLevel.Warn, f"Command '{command}' not found in Sway autostart apps")
+        return False
+
     app_info = apps[command]
     config_path = app_info["path"]
-    
-    with open(config_path, "r") as f:
-        lines = f.readlines()
-        
-    # comment and uncomment the line
-    if app_info["enabled"]:
-        lines[app_info["line_index"]] = f"# {lines[app_info['line_index']].lstrip('# ').strip()}\n"
-        print(f"Disabled startup for: {command}")
-    else:
-        lines[app_info["line_index"]] = lines[app_info["line_index"]].lstrip("# ").strip() + "\n"
-        print(f"Enabled startup for: {command}")
-    
-    with open(config_path, "w") as f:
-        f.writelines(lines)
-    
-    subprocess.run(["swaymsg", "reload"], check=True)
+    try:
+        lines = config_path.read_text(encoding="utf-8").splitlines(keepends=True)
+        index = app_info["line_index"]
+        if app_info["enabled"]:
+            lines[index] = f"# {lines[index].strip()}\n"
+        else:
+            lines[index] = lines[index].lstrip("# ").strip() + "\n"
+        config_path.write_text("".join(lines), encoding="utf-8")
+        subprocess.run(["swaymsg", "reload"], check=False, capture_output=True)
+        return True
+    except (OSError, IndexError) as error:
+        if logger is not None:
+            logger.log(LogLevel.Error, f"Could not toggle Sway autostart entry: {error}")
+        return False
 
 def set_better_control_floating_rule(logger=None):
     """Ask Sway to float the Better Control window."""
