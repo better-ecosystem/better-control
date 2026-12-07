@@ -291,15 +291,19 @@ class BetterControl(Gtk.Window):
                 )
                 return None
 
+            was_current = self.notebook.get_current_page() == page_num
             self.notebook.insert_page(
                 tab,
                 self.create_tab_label(tab_name, self.get_icon_for_tab(tab_name)),
                 page_num,
             )
             self.notebook.remove_page(page_num + 1)
+            new_page_num = self.notebook.page_num(tab)
             self.tabs[tab_name] = tab
             self._loaded_tabs.add(tab_name)
             self._sync_tab_pages()
+            if was_current and new_page_num >= 0:
+                self.notebook.set_current_page(new_page_num)
             self.logging.log(LogLevel.Info, f"Created {tab_name} tab")
             return tab
         except Exception as error:  # noqa: BLE001 - a broken tab must not kill the app
