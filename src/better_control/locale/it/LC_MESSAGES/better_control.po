@@ -1,0 +1,780 @@
+# Italian translations for Better Control.
+# Edit msgstr values, then run scripts/update_translations.py compile.
+msgid ""
+msgstr ""
+"Project-Id-Version: better-control 7.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/better-ecosystem/better-control/"
+"issues\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "allow"
+msgid "Allow"
+msgstr "Permetti"
+
+msgctxt "allowed"
+msgid "Allowed"
+msgstr "Permesso"
+
+msgctxt "app_input_mute"
+msgid "Mute Microphone for this application"
+msgstr "Muta il microfono per questa applicazione"
+
+msgctxt "app_input_no_apps"
+msgid "No applications using microphone"
+msgstr "Nessun applicazione sta usando il microfono"
+
+msgctxt "app_input_tab_tooltip"
+msgid "Application Microphone Settings"
+msgstr "Impostazioni del microfono dell'app"
+
+msgctxt "app_input_title"
+msgid "App Input"
+msgstr "Ingresso app"
+
+msgctxt "app_input_unmute"
+msgid "Unmute Microphone for this application"
+msgstr "Smuta il microfono per questa applicazione"
+
+msgctxt "app_input_volume"
+msgid "Application Input Volume"
+msgstr "Volume d'ingresso dell'app"
+
+msgctxt "app_output_dropdown_tooltip"
+msgid "Select output device for this application"
+msgstr "Seleziona il dispositivo d'uscita di questa applicazione"
+
+msgctxt "app_output_mute"
+msgid "Mute"
+msgstr "Muta"
+
+msgctxt "app_output_no_apps"
+msgid "No applications playing audio"
+msgstr "Nessuna applicazione sta riproducendo audio"
+
+msgctxt "app_output_tab_tooltip"
+msgid "Application Output Settings"
+msgstr "Impostazioni dell'output dell'app"
+
+msgctxt "app_output_title"
+msgid "App Output"
+msgstr "Output dell'app"
+
+msgctxt "app_output_unmute"
+msgid "Unmute"
+msgstr "Smuta"
+
+msgctxt "app_output_volume"
+msgid "Application Output Volume"
+msgstr "Volume output dell'app"
+
+msgctxt "autostart_configured_applications"
+msgid "Configured Applications"
+msgstr "Applicazioni configurate"
+
+msgctxt "autostart_session"
+msgid "Session"
+msgstr "Sessione"
+
+msgctxt "autostart_show_system_apps"
+msgid "Show system autostart applications"
+msgstr "Mostra le applicazioni di sistema lanciate all'avvio"
+
+msgctxt "autostart_title"
+msgid "Autostart Applications"
+msgstr "Applicazioni lanciate all'avvio"
+
+msgctxt "autostart_tooltip_rescan"
+msgid "Rescan autostart apps"
+msgstr "Scansiona nuovamente le applicazioni lanciate all'avvio"
+
+msgctxt "battery_balanced"
+msgid "Balanced"
+msgstr "Bilanciato"
+
+msgctxt "battery_batteries"
+msgid "Batteries"
+msgstr "Batterie"
+
+msgctxt "battery_details"
+msgid "Details"
+msgstr "Dettagli"
+
+msgctxt "battery_no_batteries"
+msgid "No battery detected"
+msgstr "Nessuna batteria rilevata"
+
+msgctxt "battery_overview"
+msgid "Overview"
+msgstr "Panoramica"
+
+msgctxt "battery_performance"
+msgid "Performance"
+msgstr "Massime prestazioni"
+
+msgctxt "battery_power_saving"
+msgid "Power Saving"
+msgstr "Risparmio energetico"
+
+msgctxt "battery_title"
+msgid "Battery Dashboard"
+msgstr "Pannello di controllo della batteria"
+
+msgctxt "battery_tooltip_refresh"
+msgid "Refresh Battery Information"
+msgstr "Ricarica le informazioni della batteria"
+
+msgctxt "block"
+msgid "Block"
+msgstr "Blocca"
+
+msgctxt "blocked"
+msgid "Blocked"
+msgstr "Bloccato"
+
+msgctxt "bluetooth_available_devices"
+msgid "Available Devices"
+msgstr "Dispositivi disponibili"
+
+msgctxt "bluetooth_connect_failed"
+msgid "Failed to connect to device"
+msgstr "Errore durante la connessione al dispositivo"
+
+msgctxt "bluetooth_disconnect_failed"
+msgid "Failed to disconnect from device"
+msgstr "Errore durante la disconnessione dal dispositivo"
+
+msgctxt "bluetooth_forget_failed"
+msgid "Failed to forget device"
+msgstr "Impossibile dimenticare il dispositivo"
+
+msgctxt "bluetooth_power"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "bluetooth_scan_devices"
+msgid "Scan for Devices"
+msgstr "Scansiona per trovare dispositivi"
+
+msgctxt "bluetooth_scanning"
+msgid "Scanning..."
+msgstr "Scansiono..."
+
+msgctxt "bluetooth_title"
+msgid "Bluetooth Devices"
+msgstr "Dispositivi bluetooth"
+
+msgctxt "bluetooth_tooltip_refresh"
+msgid "Scan for Devices"
+msgstr "Scansiona per trovare dispositivi"
+
+msgctxt "bluetooth_try_again"
+msgid "Please try again later."
+msgstr "Perfavore riprova."
+
+msgctxt "close"
+msgid "Close"
+msgstr "Chiudi"
+
+msgctxt "connect"
+msgid "Connect"
+msgstr "Connetti"
+
+msgctxt "connected"
+msgid "Connected"
+msgstr "Connesso"
+
+msgctxt "connecting"
+msgid "Connecting..."
+msgstr "Connessione..."
+
+msgctxt "disable"
+msgid "Disable"
+msgstr "Disattiva"
+
+msgctxt "disconnect"
+msgid "Disconnect"
+msgstr "Disconnetti"
+
+msgctxt "disconnected"
+msgid "Disconnected"
+msgstr "Disconnesso"
+
+msgctxt "disconnecting"
+msgid "Disconnecting..."
+msgstr "Disconnessione..."
+
+msgctxt "display_blue_light"
+msgid "Blue Light"
+msgstr "Luce blu"
+
+msgctxt "display_brightness"
+msgid "Screen Brightness"
+msgstr "Luminosità"
+
+msgctxt "display_default"
+msgid "Default"
+msgstr "Predefinito"
+
+msgctxt "display_flip_controls"
+msgid "Display Flipping"
+msgstr "Capovolgimento dello schermo"
+
+msgctxt "display_inverted"
+msgid "Inverted"
+msgstr "Invertito"
+
+msgctxt "display_left"
+msgid "Left"
+msgstr "Sinistra"
+
+msgctxt "display_orientation"
+msgid "Orientation"
+msgstr "Orientamento"
+
+msgctxt "display_right"
+msgid "Right"
+msgstr "Destra"
+
+msgctxt "display_rotate_ccw"
+msgid "Rotate Counter-clockwise"
+msgstr "Ruota in senso antiorario"
+
+msgctxt "display_rotate_cw"
+msgid "Rotate Clockwise"
+msgstr "Ruota in senso orario"
+
+msgctxt "display_rotation"
+msgid "Rotation Options"
+msgstr "Opzioni della rotazione"
+
+msgctxt "display_rotation_help"
+msgid ""
+"Rotation applies right away. It’ll reset if you don’t confirm in 10 seconds."
+msgstr ""
+"La rotazione verrà applicata subito. In caso di mancata conferma entro 10 "
+"secondi verrà ripristinata."
+
+msgctxt "display_simple_rotation"
+msgid "Quick Rotation"
+msgstr "Rotazione veloce"
+
+msgctxt "display_specific_orientation"
+msgid "Specific Orientation"
+msgstr "Orientamento spefico"
+
+msgctxt "display_title"
+msgid "Display Settings"
+msgstr "Impostazioni schermo"
+
+msgctxt "enable"
+msgid "Enable"
+msgstr "Attiva"
+
+msgctxt "forget"
+msgid "Forget"
+msgstr "Dimentica"
+
+msgctxt "forget_in_progress"
+msgid "Forgetting..."
+msgstr "Dimenticando..."
+
+msgctxt "loading"
+msgid "Loading..."
+msgstr "Caricamento..."
+
+msgctxt "loading_tabs"
+msgid "Loading tabs..."
+msgstr "Caricamento schede..."
+
+msgctxt "microphone_tab_input_device"
+msgid "Input Device"
+msgstr "Dispositivo di input"
+
+msgctxt "microphone_tab_microphone"
+msgid "Microphone"
+msgstr "Microfono"
+
+msgctxt "microphone_tab_mute_microphone"
+msgid "Mute Microphone"
+msgstr "Muta microfono"
+
+msgctxt "microphone_tab_tooltip"
+msgid "Microphone Settings"
+msgstr "Impostazioni microfono"
+
+msgctxt "microphone_tab_unmute_microphone"
+msgid "Unmute Microphone"
+msgstr "Smuta microfono"
+
+msgctxt "microphone_tab_volume"
+msgid "Microphone Volume"
+msgstr "Volume del microfono"
+
+msgctxt "msg_app_url"
+msgid "https://github.com/quantumvoid0/better-control"
+msgstr ""
+
+msgctxt "msg_args_autostart"
+msgid "Starts with the autostart tab open"
+msgstr "Avvia con la scheda dell'avvio automatico aperta"
+
+msgctxt "msg_args_battery"
+msgid "Starts with the battery tab open"
+msgstr "Avvia con la scheda della batteria aperta"
+
+msgctxt "msg_args_bluetooth"
+msgid "Starts with the bluetooth tab open"
+msgstr "Avvia con la scheda del bluetooth aperta"
+
+msgctxt "msg_args_display"
+msgid "Starts with the display tab open"
+msgstr "Avvia con la scheda dello schermo aperta"
+
+msgctxt "msg_args_force"
+msgid "Makes the app force to have all dependencies installed"
+msgstr ""
+"Fà si che l'applicazione richieda forzatamente tutte le dipendenze installate"
+
+msgctxt "msg_args_help"
+msgid "Prints this message"
+msgstr "Mostra questo messaggio"
+
+msgctxt "msg_args_log"
+msgid ""
+"The program will either log to a file if given a file path,\n"
+" or output to stdout based on the log level if given a value between 0, and "
+"3."
+msgstr ""
+"Il programma creerà un log se gli viene fornito un percorso,\n"
+" altrimenti invierà l'output su stdout in base al livello di log, con un "
+"valore compreso tra 0 e 3."
+
+msgctxt "msg_args_power"
+msgid "Starts with the power tab open"
+msgstr "Avvia con la scheda dell'alimentazione aperta"
+
+msgctxt "msg_args_redact"
+msgid ""
+"Redact sensitive information from logs (network names, device IDs, etc.)"
+msgstr ""
+"Elimina le informazioni sensibili dai registri (reti, ID dei device, etc.)"
+
+msgctxt "msg_args_size"
+msgid "Sets a custom window size"
+msgstr "Imposta una dimensione personalizzata della finestra"
+
+msgctxt "msg_args_volume"
+msgid "Starts with the volume tab open"
+msgstr "Avvia con la scheda del volume aperta"
+
+msgctxt "msg_args_volume_v"
+msgid "Also starts with the volume tab open"
+msgstr "Avvia con anche la scheda del volume aperta"
+
+msgctxt "msg_args_wifi"
+msgid "Starts with the wifi tab open"
+msgstr "Avvia con la scheda del wifi aperta"
+
+msgctxt "msg_desc"
+msgid "A sleek GTK-themed control panel for Linux."
+msgstr "Un pannello di controllo elegante e basato su GTK per Linux."
+
+msgctxt "msg_tab_autostart"
+msgid "Autostart"
+msgstr "Avvio automatico"
+
+msgctxt "msg_tab_battery"
+msgid "Battery"
+msgstr "Batteria"
+
+msgctxt "msg_tab_bluetooth"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "msg_tab_display"
+msgid "Display"
+msgstr "Schermo"
+
+msgctxt "msg_tab_power"
+msgid "Power"
+msgstr "Alimentazione"
+
+msgctxt "msg_tab_usbguard"
+msgid "USBGuard"
+msgstr ""
+
+msgctxt "msg_tab_volume"
+msgid "Volume"
+msgstr ""
+
+msgctxt "msg_tab_wifi"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "msg_usage"
+msgid "Usage"
+msgstr "Utilizzo"
+
+msgctxt "no_devices"
+msgid "No USB devices connected"
+msgstr "Nessun dispositivo USB collegato"
+
+msgctxt "operation_failed"
+msgid "Operation failed"
+msgstr "Operazione fallita"
+
+msgctxt "permanent_allow"
+msgid "Permanently Allow"
+msgstr "Permesso permanentemente"
+
+msgctxt "permanent_allow_tooltip"
+msgid "Permanently allow this device (adds to policy)"
+msgstr "Consenti permanentemente questo dispositivo (lo aggiunge alla policy)"
+
+msgctxt "permission_allowed"
+msgid "USB permission granted"
+msgstr "Permessi USB concessi"
+
+msgctxt "permission_blocked"
+msgid "USB permission blocked"
+msgstr "Permessi USB bloccati"
+
+msgctxt "policy"
+msgid "View Policy"
+msgstr "Vedi la Policy"
+
+msgctxt "policy_error"
+msgid "Failed to load policy"
+msgstr "Errore nel caricamento della policy"
+
+msgctxt "power_confirm_cancel"
+msgid "Cancel"
+msgstr "Annulla"
+
+msgctxt "power_confirm_message"
+msgid "Are you sure you want to {action}?"
+msgstr "Sei sicuro di voler {action}?"
+
+msgctxt "power_confirm_ok"
+msgid "Confirm"
+msgstr "Conferma"
+
+msgctxt "power_confirm_title"
+msgid "Confirm action"
+msgstr "Conferma azione"
+
+msgctxt "power_menu_apply"
+msgid "Apply"
+msgstr "Applica"
+
+msgctxt "power_menu_buttons"
+msgid "Buttons"
+msgstr "Pulsanti"
+
+msgctxt "power_menu_colors"
+msgid "Colors"
+msgstr "Colori"
+
+msgctxt "power_menu_commands"
+msgid "Commands"
+msgstr "Comandi"
+
+msgctxt "power_menu_hibernate"
+msgid "Hibernate"
+msgstr "Iberna"
+
+msgctxt "power_menu_keyboard_shortcut"
+msgid "Keyboard Shortcuts"
+msgstr "Scorciatoie da tastiera"
+
+msgctxt "power_menu_lock"
+msgid "Lock"
+msgstr "Blocca"
+
+msgctxt "power_menu_logout"
+msgid "Logout"
+msgstr "Disconnetti"
+
+msgctxt "power_menu_reboot"
+msgid "Reboot"
+msgstr "Riavvia"
+
+msgctxt "power_menu_shortcuts_tab_label"
+msgid "Shortcuts"
+msgstr "Scorciatoie"
+
+msgctxt "power_menu_show_hide_buttons"
+msgid "Show/Hide Buttons"
+msgstr "Mostra/nascondi pulsanti"
+
+msgctxt "power_menu_show_keyboard_shortcut"
+msgid "Show Keyboard Shortcuts"
+msgstr "Mostra le scorciatoie da tastiera"
+
+msgctxt "power_menu_shutdown"
+msgid "Shutdown"
+msgstr "Spegni"
+
+msgctxt "power_menu_suspend"
+msgid "Suspend"
+msgstr "Sospendi"
+
+msgctxt "power_menu_tooltip_hibernate"
+msgid "Hibernate the system"
+msgstr "Iberna il sistema"
+
+msgctxt "power_menu_tooltip_lock"
+msgid "Lock the screen"
+msgstr "Blocca lo schermo"
+
+msgctxt "power_menu_tooltip_logout"
+msgid "Log out of the current session"
+msgstr "Chiudi la sessione corrente"
+
+msgctxt "power_menu_tooltip_reboot"
+msgid "Restart the screen"
+msgstr "Riavvia lo schermo"
+
+msgctxt "power_menu_tooltip_shutdown"
+msgid "Power off the screen"
+msgstr "Spegni lo schermo"
+
+msgctxt "power_menu_tooltip_suspend"
+msgid "Suspend the system (sleep)"
+msgstr "Sospendi il sistema"
+
+msgctxt "power_menu_visibility"
+msgid "Buttons"
+msgstr "Pulsanti"
+
+msgctxt "power_title"
+msgid "Power Management"
+msgstr "Gestione dell'alimentazione"
+
+msgctxt "power_tooltip_menu"
+msgid "Configure Power Menu"
+msgstr "Configura il menu di alimentazione"
+
+msgctxt "refresh"
+msgid "Refresh"
+msgstr "Ricarica"
+
+msgctxt "rejected"
+msgid "Rejected"
+msgstr "Respinto"
+
+msgctxt "settings_language"
+msgid "Language"
+msgstr "Lingua"
+
+msgctxt "settings_language_changed"
+msgid "Language changed"
+msgstr "Lingua cambiata"
+
+msgctxt "settings_language_changed_restart"
+msgid "Please restart the application for the language change to take effect."
+msgstr "Perfavore riavvia l'applicazione affinchè venga ricaricata la lingua."
+
+msgctxt "settings_language_default"
+msgid "Default (System)"
+msgstr "Predefinito (sistema)"
+
+msgctxt "settings_tab_settings"
+msgid "Tab Settings"
+msgstr "Impostazioni delle schede"
+
+msgctxt "settings_title"
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgctxt "settings_vertical_tabs_icon_only_label"
+msgid "Show only icons in vertical tabs"
+msgstr "Mostra solo icone nelle schede verticali"
+
+msgctxt "settings_vertical_tabs_label"
+msgid "Enable Vertical Tabs"
+msgstr "Abilita schede verticali"
+
+msgctxt "show"
+msgid "Show"
+msgstr "Mostra"
+
+msgctxt "usb_connected"
+msgid "{device} connected."
+msgstr "{device} connesso."
+
+msgctxt "usb_disconnected"
+msgid "{device} disconnected."
+msgstr "{device} disconnesso."
+
+msgctxt "usbguard_active"
+msgid "Active"
+msgstr "Attivo"
+
+msgctxt "usbguard_close"
+msgid "Close"
+msgstr "Chiudi"
+
+msgctxt "usbguard_done"
+msgid "Done"
+msgstr "Fatto"
+
+msgctxt "usbguard_error"
+msgid "Error accessing USBGuard"
+msgstr "Errore durante l'accesso a USBGuard"
+
+msgctxt "usbguard_grant_permission"
+msgid "Grant permission"
+msgstr "Concedi permesso"
+
+msgctxt "usbguard_inactive"
+msgid "Inactive"
+msgstr "Inattivo"
+
+msgctxt "usbguard_manage"
+msgid "Manage Devices"
+msgstr "Gestisci dispositivi"
+
+msgctxt "usbguard_manage_help"
+msgid "Uncheck a device to hide it from the main list."
+msgstr "Deseleziona un dispositivo per nasconderlo dall'elenco principale."
+
+msgctxt "usbguard_manage_title"
+msgid "Manage Device Visibility"
+msgstr "Gestisci visibilità dispositivi"
+
+msgctxt "usbguard_not_installed"
+msgid "USBGuard not installed"
+msgstr "USBGuard non installato"
+
+msgctxt "usbguard_not_running"
+msgid "USBGuard service not running"
+msgstr "Il servizio di USBGuard non è in esecuzione"
+
+msgctxt "usbguard_permission_granted"
+msgid "Permission granted. Log out and back in to apply the group change."
+msgstr "Permesso concesso. Esci e rientra per applicare la modifica al gruppo."
+
+msgctxt "usbguard_policy_title"
+msgid "USBGuard Policy"
+msgstr "Policy di USBGuard"
+
+msgctxt "usbguard_refresh"
+msgid "Refresh"
+msgstr "Aggiorna"
+
+msgctxt "usbguard_title"
+msgid "USB Device Control"
+msgstr "Controllo dei dispositivi USB"
+
+msgctxt "usbguard_working"
+msgid "Working…"
+msgstr "In corso…"
+
+msgctxt "volume_device"
+msgid "Device"
+msgstr "Dispositivo"
+
+msgctxt "volume_mute_speaker"
+msgid "Mute Speakers"
+msgstr "Muta altoparlanti"
+
+msgctxt "volume_output"
+msgid "Output"
+msgstr "Uscita"
+
+msgctxt "volume_output_combo_tooltip"
+msgid "Select output device for this application"
+msgstr "Seleziona il dispositivo d'uscita per questa applicazione"
+
+msgctxt "volume_output_device"
+msgid "Output Device"
+msgstr "Dispostivo d'uscita"
+
+msgctxt "volume_quick_presets"
+msgid "Quick Presets"
+msgstr "Impostazioni rapide"
+
+msgctxt "volume_speaker_volume"
+msgid "Speaker Volume"
+msgstr "Volume altoparlanti"
+
+msgctxt "volume_speakers"
+msgid "Speakers"
+msgstr "Altoparlanti"
+
+msgctxt "volume_tab_tooltip"
+msgid "Speakers Settings"
+msgstr "Impostazioni altoparlanti"
+
+msgctxt "volume_title"
+msgid "Volume Settings"
+msgstr "Impostazione volume"
+
+msgctxt "volume_unmute_speaker"
+msgid "Unmute Speakers"
+msgstr "Smuta altoparlanti"
+
+msgctxt "wifi_available"
+msgid "Available Networks"
+msgstr "Reti disponibili"
+
+msgctxt "wifi_download"
+msgid "Download"
+msgstr ""
+
+msgctxt "wifi_forget"
+msgid "Forget"
+msgstr "Dimentica"
+
+msgctxt "wifi_loading_networks"
+msgid "Loading Networks..."
+msgstr "Carico le reti..."
+
+msgctxt "wifi_network_name"
+msgid "Network Name"
+msgstr "Nome della rete"
+
+msgctxt "wifi_open_network"
+msgid "Open network"
+msgstr "Rete aperta"
+
+msgctxt "wifi_password"
+msgid "Password"
+msgstr ""
+
+msgctxt "wifi_password_hidden"
+msgid "Hidden"
+msgstr "Nascosta"
+
+msgctxt "wifi_power"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "wifi_refresh_tooltip"
+msgid "Refresh Networks"
+msgstr "Ricarica reti"
+
+msgctxt "wifi_share_scan"
+msgid "Scan to connect"
+msgstr "Scansiona per connetterti"
+
+msgctxt "wifi_share_title"
+msgid "Share Network"
+msgstr "Condividi rete"
+
+msgctxt "wifi_speed"
+msgid "Connection Speed"
+msgstr "Velocità di connessione"
+
+msgctxt "wifi_title"
+msgid "Wi-Fi Networks"
+msgstr "Reti Wi-Fi"
+
+msgctxt "wifi_upload"
+msgid "Upload"
+msgstr ""

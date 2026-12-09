@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import locale
 import os
 import signal
 import sys
@@ -22,33 +21,34 @@ except ImportError:
         """setproctitle is optional when running from a source checkout."""
 
 from better_control.config.paths import runtime_dir
-from better_control.config.settings import ensure_config_dir, load_settings, save_settings
+from better_control.config.settings import (
+    ensure_config_dir,
+    load_settings,
+    save_settings,
+)
 from better_control.core.cli import Options, parse_args
 from better_control.core.dependencies import check_all_dependencies
-from better_control.core.logger import LogLevel, Logger
-from better_control.core.translations import English, get_translations
+from better_control.core.logger import Logger, LogLevel
+from better_control.core.translations import (
+    Translator,
+    get_translations,
+    is_supported,
+    system_language,
+)
 from better_control.services.bluetooth import restore_last_sink
-from better_control.services.hyprland import set_better_control_floating_rule as set_hyprland_rule
-from better_control.services.swaywm import set_better_control_floating_rule as set_sway_rule
+from better_control.services.hyprland import (
+    set_better_control_floating_rule as set_hyprland_rule,
+)
+from better_control.services.swaywm import (
+    set_better_control_floating_rule as set_sway_rule,
+)
 from better_control.ui.main_window import BetterControl
-
-LANGUAGES = ("en", "es", "pt", "fr", "id", "it", "tr", "de", "ru")
-
-
-def _system_language() -> str:
-    try:
-        language = locale.getlocale()[0] or ""
-    except ValueError:
-        language = ""
-    language = language or os.environ.get("LANG", "")
-    code = language.split(".", 1)[0].split("_", 1)[0].lower()
-    return code if code in LANGUAGES else "en"
 
 
 def _resolve_language(options: Options, settings: dict, logger: Logger) -> str:
     if options.language is not None:
         language = options.language
-        if language not in LANGUAGES:
+        if not is_supported(language):
             logger.log(LogLevel.Warn, f"Invalid language '{language}', falling back to English")
             language = "en"
         settings["language"] = language
@@ -57,8 +57,8 @@ def _resolve_language(options: Options, settings: dict, logger: Logger) -> str:
 
     language = settings.get("language", "default")
     if language == "default":
-        return _system_language()
-    if language not in LANGUAGES:
+        return system_language()
+    if not is_supported(language):
         logger.log(LogLevel.Warn, f"Invalid language '{language}', falling back to English")
         language = "en"
         settings["language"] = language
@@ -66,7 +66,7 @@ def _resolve_language(options: Options, settings: dict, logger: Logger) -> str:
     return language
 
 
-def _translations(options: Options, settings: dict, logger: Logger) -> English:
+def _translations(options: Options, settings: dict, logger: Logger) -> Translator:
     language = _resolve_language(options, settings, logger)
     return get_translations(logger, language)
 

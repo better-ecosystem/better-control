@@ -1,0 +1,777 @@
+# Indonesian translations for Better Control.
+# Edit msgstr values, then run scripts/update_translations.py compile.
+msgid ""
+msgstr ""
+"Project-Id-Version: better-control 7.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/better-ecosystem/better-control/"
+"issues\n"
+"Language: id\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgctxt "allow"
+msgid "Allow"
+msgstr "Izinkan"
+
+msgctxt "allowed"
+msgid "Allowed"
+msgstr "Diizinkan"
+
+msgctxt "app_input_mute"
+msgid "Mute Microphone for this application"
+msgstr "Bisukan Mikrofon untuk aplikasi ini"
+
+msgctxt "app_input_no_apps"
+msgid "No applications using microphone"
+msgstr "Tidak ada aplikasi yang menggunakan mikrofon"
+
+msgctxt "app_input_tab_tooltip"
+msgid "Application Microphone Settings"
+msgstr "Pengaturan Mikrofon Aplikasi"
+
+msgctxt "app_input_title"
+msgid "App Input"
+msgstr "Input aplikasi"
+
+msgctxt "app_input_unmute"
+msgid "Unmute Microphone for this application"
+msgstr "Nyalakan Mikrofon untuk aplikasi ini"
+
+msgctxt "app_input_volume"
+msgid "Application Input Volume"
+msgstr "Volume Input Aplikasi"
+
+msgctxt "app_output_dropdown_tooltip"
+msgid "Select output device for this application"
+msgstr "Pilih perangkat output untuk aplikasi ini"
+
+msgctxt "app_output_mute"
+msgid "Mute"
+msgstr "Bisukan"
+
+msgctxt "app_output_no_apps"
+msgid "No applications playing audio"
+msgstr "Tidak ada aplikasi yang mengeluarkan suara"
+
+msgctxt "app_output_tab_tooltip"
+msgid "Application Output Settings"
+msgstr "Pengaturan Output Aplikasi"
+
+msgctxt "app_output_title"
+msgid "App Output"
+msgstr "Output Aplikasi"
+
+msgctxt "app_output_unmute"
+msgid "Unmute"
+msgstr "Nyalakan"
+
+msgctxt "app_output_volume"
+msgid "Application Output Volume"
+msgstr "Volume Output Aplikasi"
+
+msgctxt "autostart_configured_applications"
+msgid "Configured Applications"
+msgstr "Aplikasi terkonfigurasi"
+
+msgctxt "autostart_session"
+msgid "Session"
+msgstr "Sesi"
+
+msgctxt "autostart_show_system_apps"
+msgid "Show system autostart applications"
+msgstr "Tunjukan aplikasi autostart sistem"
+
+msgctxt "autostart_title"
+msgid "Autostart Applications"
+msgstr "Aplikasi Autostart"
+
+msgctxt "autostart_tooltip_rescan"
+msgid "Rescan autostart apps"
+msgstr "Pindai ulang aplikasi autostart"
+
+msgctxt "battery_balanced"
+msgid "Balanced"
+msgstr "Seimbang"
+
+msgctxt "battery_batteries"
+msgid "Batteries"
+msgstr "Baterai"
+
+msgctxt "battery_details"
+msgid "Details"
+msgstr "Detail"
+
+msgctxt "battery_no_batteries"
+msgid "No battery detected"
+msgstr "Tidak ada baterai yang terdeteksi"
+
+msgctxt "battery_overview"
+msgid "Overview"
+msgstr "Gambaran Umum"
+
+msgctxt "battery_performance"
+msgid "Performance"
+msgstr "Performa"
+
+msgctxt "battery_power_saving"
+msgid "Power Saving"
+msgstr "Hemat Daya"
+
+msgctxt "battery_title"
+msgid "Battery Dashboard"
+msgstr "Dasbor Baterai"
+
+msgctxt "battery_tooltip_refresh"
+msgid "Refresh Battery Information"
+msgstr "Pindai ulang informasi baterai"
+
+msgctxt "block"
+msgid "Block"
+msgstr "Blokir"
+
+msgctxt "blocked"
+msgid "Blocked"
+msgstr "Diblokir"
+
+msgctxt "bluetooth_available_devices"
+msgid "Available Devices"
+msgstr "Perangkat yang tersedia"
+
+msgctxt "bluetooth_connect_failed"
+msgid "Failed to connect to device"
+msgstr "Gagal untuk menyambung ke perangkat"
+
+msgctxt "bluetooth_disconnect_failed"
+msgid "Failed to disconnect from device"
+msgstr "Gagal untuk memutus sambungan ke perangkat"
+
+msgctxt "bluetooth_forget_failed"
+msgid "Failed to forget device"
+msgstr "Gagal melupakan perangkat"
+
+msgctxt "bluetooth_power"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "bluetooth_scan_devices"
+msgid "Scan for Devices"
+msgstr "Pindai perangkat"
+
+msgctxt "bluetooth_scanning"
+msgid "Scanning..."
+msgstr "Memindai..."
+
+msgctxt "bluetooth_title"
+msgid "Bluetooth Devices"
+msgstr "Perangkat Bluetooth"
+
+msgctxt "bluetooth_tooltip_refresh"
+msgid "Scan for Devices"
+msgstr "Pindai perangkat"
+
+msgctxt "bluetooth_try_again"
+msgid "Please try again later."
+msgstr "Mohon coba lagi."
+
+msgctxt "close"
+msgid "Close"
+msgstr "Tutup"
+
+msgctxt "connect"
+msgid "Connect"
+msgstr "Sambungkan"
+
+msgctxt "connected"
+msgid "Connected"
+msgstr "Tersambung"
+
+msgctxt "connecting"
+msgid "Connecting..."
+msgstr "Manyambungkan..."
+
+msgctxt "disable"
+msgid "Disable"
+msgstr "Nonaktifkan"
+
+msgctxt "disconnect"
+msgid "Disconnect"
+msgstr "Putuskan sambungan"
+
+msgctxt "disconnected"
+msgid "Disconnected"
+msgstr "Tidak tersambung"
+
+msgctxt "disconnecting"
+msgid "Disconnecting..."
+msgstr "Memutuskan sambungan..."
+
+msgctxt "display_blue_light"
+msgid "Blue Light"
+msgstr "Anti Radiasi"
+
+msgctxt "display_brightness"
+msgid "Screen Brightness"
+msgstr "Kecerahan Layar"
+
+msgctxt "display_default"
+msgid "Default"
+msgstr ""
+
+msgctxt "display_flip_controls"
+msgid "Display Flipping"
+msgstr "Kontrol pembalikan"
+
+msgctxt "display_inverted"
+msgid "Inverted"
+msgstr "Terbalik"
+
+msgctxt "display_left"
+msgid "Left"
+msgstr "Kiri"
+
+msgctxt "display_orientation"
+msgid "Orientation"
+msgstr "Orientasi"
+
+msgctxt "display_right"
+msgid "Right"
+msgstr "Kanan"
+
+msgctxt "display_rotate_ccw"
+msgid "Rotate Counter-clockwise"
+msgstr "Putar ke kiri"
+
+msgctxt "display_rotate_cw"
+msgid "Rotate Clockwise"
+msgstr "Putar ke kanan"
+
+msgctxt "display_rotation"
+msgid "Rotation Options"
+msgstr "Rotasi"
+
+msgctxt "display_rotation_help"
+msgid ""
+"Rotation applies right away. It’ll reset if you don’t confirm in 10 seconds."
+msgstr "Sesuaikan orientasi layar"
+
+msgctxt "display_simple_rotation"
+msgid "Quick Rotation"
+msgstr "Rotasi sederhana"
+
+msgctxt "display_specific_orientation"
+msgid "Specific Orientation"
+msgstr "Orientasi tertentu"
+
+msgctxt "display_title"
+msgid "Display Settings"
+msgstr "Pengaturan Tampilan"
+
+msgctxt "enable"
+msgid "Enable"
+msgstr "Aktifan"
+
+msgctxt "forget"
+msgid "Forget"
+msgstr "Lupakan"
+
+msgctxt "forget_in_progress"
+msgid "Forgetting..."
+msgstr "Melupakan..."
+
+msgctxt "loading"
+msgid "Loading..."
+msgstr "Memuat..."
+
+msgctxt "loading_tabs"
+msgid "Loading tabs..."
+msgstr "Memuat tab..."
+
+msgctxt "microphone_tab_input_device"
+msgid "Input Device"
+msgstr "Perangkat Input"
+
+msgctxt "microphone_tab_microphone"
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgctxt "microphone_tab_mute_microphone"
+msgid "Mute Microphone"
+msgstr "Bisukan Mikrofon"
+
+msgctxt "microphone_tab_tooltip"
+msgid "Microphone Settings"
+msgstr "Pengaturan Mikrofon"
+
+msgctxt "microphone_tab_unmute_microphone"
+msgid "Unmute Microphone"
+msgstr "Nyalakn Microphone"
+
+msgctxt "microphone_tab_volume"
+msgid "Microphone Volume"
+msgstr "Volume Mikrofon"
+
+msgctxt "msg_app_url"
+msgid "https://github.com/quantumvoid0/better-control"
+msgstr ""
+
+msgctxt "msg_args_autostart"
+msgid "Starts with the autostart tab open"
+msgstr "Memulai aplikasi dengan tab Autostart terbuka"
+
+msgctxt "msg_args_battery"
+msgid "Starts with the battery tab open"
+msgstr "Memulai aplikasi dengan tab Baterai terbuka"
+
+msgctxt "msg_args_bluetooth"
+msgid "Starts with the bluetooth tab open"
+msgstr "Memulai aplikasi dengan tab Blueetooth terbuka"
+
+msgctxt "msg_args_display"
+msgid "Starts with the display tab open"
+msgstr "Memulai aplikasi the tab Tampilan terbuka"
+
+msgctxt "msg_args_force"
+msgid "Makes the app force to have all dependencies installed"
+msgstr "Memaksa aplikasi untuk mengecek semua ketergantungan"
+
+msgctxt "msg_args_help"
+msgid "Prints this message"
+msgstr "Mencetak pesan ini"
+
+msgctxt "msg_args_log"
+msgid ""
+"The program will either log to a file if given a file path,\n"
+" or output to stdout based on the log level if given a value between 0, and "
+"3."
+msgstr ""
+"Aplikasi akan mengeluarkan log ke sebuah file jika diberi sebuah file path,\n"
+" atau mengeluarkan output ke stdout jika diberikan nilai antara 0, dan 3."
+
+msgctxt "msg_args_power"
+msgid "Starts with the power tab open"
+msgstr "Memulai aplikasi dengan tab Power terbuka"
+
+msgctxt "msg_args_redact"
+msgid ""
+"Redact sensitive information from logs (network names, device IDs, etc.)"
+msgstr ""
+"Menyunting informasi sensitif dari log. (nama jaringan, ID perankat, dst.)"
+
+msgctxt "msg_args_size"
+msgid "Sets a custom window size"
+msgstr "Menetapkan ukuran Window kustom"
+
+msgctxt "msg_args_volume"
+msgid "Starts with the volume tab open"
+msgstr "Memulai aplikasi dengan tab Volume terbuka"
+
+msgctxt "msg_args_volume_v"
+msgid "Also starts with the volume tab open"
+msgstr "Juga memulai aplikasit dengan tab Volume terbuka"
+
+msgctxt "msg_args_wifi"
+msgid "Starts with the wifi tab open"
+msgstr "Memulai aplikasi dengan tab WiFI terbuka"
+
+msgctxt "msg_desc"
+msgid "A sleek GTK-themed control panel for Linux."
+msgstr "Panel kontrol GTK yang unik untuk Linux"
+
+msgctxt "msg_tab_autostart"
+msgid "Autostart"
+msgstr ""
+
+msgctxt "msg_tab_battery"
+msgid "Battery"
+msgstr "Baterai"
+
+msgctxt "msg_tab_bluetooth"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "msg_tab_display"
+msgid "Display"
+msgstr "Tampilan"
+
+msgctxt "msg_tab_power"
+msgid "Power"
+msgstr ""
+
+msgctxt "msg_tab_usbguard"
+msgid "USBGuard"
+msgstr ""
+
+msgctxt "msg_tab_volume"
+msgid "Volume"
+msgstr ""
+
+msgctxt "msg_tab_wifi"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "msg_usage"
+msgid "Usage"
+msgstr "Penggunaan"
+
+msgctxt "no_devices"
+msgid "No USB devices connected"
+msgstr "Tidak ada USB yang tersambung"
+
+msgctxt "operation_failed"
+msgid "Operation failed"
+msgstr "Operasi gagal"
+
+msgctxt "permanent_allow"
+msgid "Permanently Allow"
+msgstr "Izinkan permanen"
+
+msgctxt "permanent_allow_tooltip"
+msgid "Permanently allow this device (adds to policy)"
+msgstr "Izinkan perangkat ini secara permanen (tambahkan ke kebijakan)"
+
+msgctxt "permission_allowed"
+msgid "USB permission granted"
+msgstr "Izin USB diberikan"
+
+msgctxt "permission_blocked"
+msgid "USB permission blocked"
+msgstr "Izin USB diblokir"
+
+msgctxt "policy"
+msgid "View Policy"
+msgstr "Lihat kebijakan"
+
+msgctxt "policy_error"
+msgid "Failed to load policy"
+msgstr "Gagal memuat kebijakan"
+
+msgctxt "power_confirm_cancel"
+msgid "Cancel"
+msgstr "Batal"
+
+msgctxt "power_confirm_message"
+msgid "Are you sure you want to {action}?"
+msgstr "Apakah Anda yakin ingin {action}?"
+
+msgctxt "power_confirm_ok"
+msgid "Confirm"
+msgstr "Konfirmasi"
+
+msgctxt "power_confirm_title"
+msgid "Confirm action"
+msgstr "Konfirmasi tindakan"
+
+msgctxt "power_menu_apply"
+msgid "Apply"
+msgstr "Terapkan"
+
+msgctxt "power_menu_buttons"
+msgid "Buttons"
+msgstr "Tombol"
+
+msgctxt "power_menu_colors"
+msgid "Colors"
+msgstr "Warna"
+
+msgctxt "power_menu_commands"
+msgid "Commands"
+msgstr "Perintah"
+
+msgctxt "power_menu_hibernate"
+msgid "Hibernate"
+msgstr "Hibernasi"
+
+msgctxt "power_menu_keyboard_shortcut"
+msgid "Keyboard Shortcuts"
+msgstr "Pintasan Keyboard"
+
+msgctxt "power_menu_lock"
+msgid "Lock"
+msgstr "Kunci"
+
+msgctxt "power_menu_logout"
+msgid "Logout"
+msgstr ""
+
+msgctxt "power_menu_reboot"
+msgid "Reboot"
+msgstr ""
+
+msgctxt "power_menu_shortcuts_tab_label"
+msgid "Shortcuts"
+msgstr "Pintasan"
+
+msgctxt "power_menu_show_hide_buttons"
+msgid "Show/Hide Buttons"
+msgstr "Tunjukkan/Sembunyikan Tombol"
+
+msgctxt "power_menu_show_keyboard_shortcut"
+msgid "Show Keyboard Shortcuts"
+msgstr "Tunjukkan Pintasan Keyboard"
+
+msgctxt "power_menu_shutdown"
+msgid "Shutdown"
+msgstr "Matikan"
+
+msgctxt "power_menu_suspend"
+msgid "Suspend"
+msgstr "Tidur"
+
+msgctxt "power_menu_tooltip_hibernate"
+msgid "Hibernate the system"
+msgstr "Menghibernasikan sistem"
+
+msgctxt "power_menu_tooltip_lock"
+msgid "Lock the screen"
+msgstr "Kunci layar"
+
+msgctxt "power_menu_tooltip_logout"
+msgid "Log out of the current session"
+msgstr "Keluar dari sesi saat ini"
+
+msgctxt "power_menu_tooltip_reboot"
+msgid "Restart the screen"
+msgstr "Merestart sistem"
+
+msgctxt "power_menu_tooltip_shutdown"
+msgid "Power off the screen"
+msgstr "Mematikan perangkat"
+
+msgctxt "power_menu_tooltip_suspend"
+msgid "Suspend the system (sleep)"
+msgstr "Menidurkan sistem"
+
+msgctxt "power_menu_visibility"
+msgid "Buttons"
+msgstr "Tombol"
+
+msgctxt "power_title"
+msgid "Power Management"
+msgstr "Pengelolaan Daya"
+
+msgctxt "power_tooltip_menu"
+msgid "Configure Power Menu"
+msgstr "Konfigurasi Menu Daya"
+
+msgctxt "refresh"
+msgid "Refresh"
+msgstr "Perbarui"
+
+msgctxt "rejected"
+msgid "Rejected"
+msgstr "Ditolak"
+
+msgctxt "settings_language"
+msgid "Language"
+msgstr "Bahasa"
+
+msgctxt "settings_language_changed"
+msgid "Language changed"
+msgstr "Bahasa telah diubah"
+
+msgctxt "settings_language_changed_restart"
+msgid "Please restart the application for the language change to take effect."
+msgstr "Mulai ulang aplikasi agar perubahan bahasa diterapkan."
+
+msgctxt "settings_language_default"
+msgid "Default (System)"
+msgstr "Bawaan (Sistem)"
+
+msgctxt "settings_tab_settings"
+msgid "Tab Settings"
+msgstr "Pengaturan Tab"
+
+msgctxt "settings_title"
+msgid "Settings"
+msgstr "Pengaturan"
+
+msgctxt "settings_vertical_tabs_icon_only_label"
+msgid "Show only icons in vertical tabs"
+msgstr "Tampilkan hanya ikon di tab vertikal"
+
+msgctxt "settings_vertical_tabs_label"
+msgid "Enable Vertical Tabs"
+msgstr "Aktifkan tab vertikal"
+
+msgctxt "show"
+msgid "Show"
+msgstr "Tampilkan"
+
+msgctxt "usb_connected"
+msgid "{device} connected."
+msgstr "{device} terhubung."
+
+msgctxt "usb_disconnected"
+msgid "{device} disconnected."
+msgstr "{device} terputus."
+
+msgctxt "usbguard_active"
+msgid "Active"
+msgstr "Aktif"
+
+msgctxt "usbguard_close"
+msgid "Close"
+msgstr "Tutup"
+
+msgctxt "usbguard_done"
+msgid "Done"
+msgstr "Selesai"
+
+msgctxt "usbguard_error"
+msgid "Error accessing USBGuard"
+msgstr "Error mengakses USBGuard"
+
+msgctxt "usbguard_grant_permission"
+msgid "Grant permission"
+msgstr "Berikan izin"
+
+msgctxt "usbguard_inactive"
+msgid "Inactive"
+msgstr "Tidak aktif"
+
+msgctxt "usbguard_manage"
+msgid "Manage Devices"
+msgstr "Kelola perangkat"
+
+msgctxt "usbguard_manage_help"
+msgid "Uncheck a device to hide it from the main list."
+msgstr "Hapus centang perangkat untuk menyembunyikannya dari daftar utama."
+
+msgctxt "usbguard_manage_title"
+msgid "Manage Device Visibility"
+msgstr "Kelola visibilitas perangkat"
+
+msgctxt "usbguard_not_installed"
+msgid "USBGuard not installed"
+msgstr "USBGuard tidak terinstall"
+
+msgctxt "usbguard_not_running"
+msgid "USBGuard service not running"
+msgstr "layanan USBGuard tidak berjalan"
+
+msgctxt "usbguard_permission_granted"
+msgid "Permission granted. Log out and back in to apply the group change."
+msgstr ""
+"Izin diberikan. Keluar dan masuk kembali untuk menerapkan perubahan grup."
+
+msgctxt "usbguard_policy_title"
+msgid "USBGuard Policy"
+msgstr "Kebijakan USBGuard"
+
+msgctxt "usbguard_refresh"
+msgid "Refresh"
+msgstr "Muat ulang"
+
+msgctxt "usbguard_title"
+msgid "USB Device Control"
+msgstr ""
+
+msgctxt "usbguard_working"
+msgid "Working…"
+msgstr "Memproses…"
+
+msgctxt "volume_device"
+msgid "Device"
+msgstr "Perangkat"
+
+msgctxt "volume_mute_speaker"
+msgid "Mute Speakers"
+msgstr "Bisukan Speaker"
+
+msgctxt "volume_output"
+msgid "Output"
+msgstr ""
+
+msgctxt "volume_output_combo_tooltip"
+msgid "Select output device for this application"
+msgstr "Piling perangkat output untuk aplikasi ini"
+
+msgctxt "volume_output_device"
+msgid "Output Device"
+msgstr "Perangkat Output"
+
+msgctxt "volume_quick_presets"
+msgid "Quick Presets"
+msgstr "Preset Cepat"
+
+msgctxt "volume_speaker_volume"
+msgid "Speaker Volume"
+msgstr "Volume Speaker"
+
+msgctxt "volume_speakers"
+msgid "Speakers"
+msgstr "Speaker"
+
+msgctxt "volume_tab_tooltip"
+msgid "Speakers Settings"
+msgstr "Pengatures Speaker"
+
+msgctxt "volume_title"
+msgid "Volume Settings"
+msgstr "Pengaturan Volume"
+
+msgctxt "volume_unmute_speaker"
+msgid "Unmute Speakers"
+msgstr "Menyalakan Speakers"
+
+msgctxt "wifi_available"
+msgid "Available Networks"
+msgstr "Jaringan yang Tersedia"
+
+msgctxt "wifi_download"
+msgid "Download"
+msgstr ""
+
+msgctxt "wifi_forget"
+msgid "Forget"
+msgstr "Lupakan"
+
+msgctxt "wifi_loading_networks"
+msgid "Loading Networks..."
+msgstr "Memuat Networks..."
+
+msgctxt "wifi_network_name"
+msgid "Network Name"
+msgstr "Nama Jaringan"
+
+msgctxt "wifi_open_network"
+msgid "Open network"
+msgstr "Jaringan terbuka"
+
+msgctxt "wifi_password"
+msgid "Password"
+msgstr ""
+
+msgctxt "wifi_password_hidden"
+msgid "Hidden"
+msgstr "Tersembunyi"
+
+msgctxt "wifi_power"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "wifi_refresh_tooltip"
+msgid "Refresh Networks"
+msgstr "Pindai Ulang Jaringan"
+
+msgctxt "wifi_share_scan"
+msgid "Scan to connect"
+msgstr "Pindai untuk menyambungkan"
+
+msgctxt "wifi_share_title"
+msgid "Share Network"
+msgstr "Bagikan Jaringan"
+
+msgctxt "wifi_speed"
+msgid "Connection Speed"
+msgstr "Kecepatan Koneksi"
+
+msgctxt "wifi_title"
+msgid "Wi-Fi Networks"
+msgstr "Jaringan Wi-Fi"
+
+msgctxt "wifi_upload"
+msgid "Upload"
+msgstr ""

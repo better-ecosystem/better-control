@@ -3,3 +3,4 @@
 /.vscode
 /.pytest_cache
 /log.txt
+/.ruff_cache

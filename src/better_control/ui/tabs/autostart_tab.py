@@ -71,7 +71,7 @@ class AutostartTab(Gtk.Box):
                 # Add title with better styling
                 display_label = Gtk.Label()
                 display_label.set_markup(
-                    f"<span weight='bold' size='large'>{getattr(self.txt, 'autostart_title', 'Autostart')}</span>"
+                    f"<span weight='bold' size='large'>{self.txt.autostart_title}</span>"
                 )
                 display_label.get_style_context().add_class("header-title")
                 display_label.set_halign(Gtk.Align.START)
@@ -84,7 +84,7 @@ class AutostartTab(Gtk.Box):
                 self.refresh_button.set_valign(Gtk.Align.CENTER)
                 self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
                 self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-                self.refresh_label = Gtk.Label(label=getattr(self.txt, "refresh", "Refresh"))
+                self.refresh_label = Gtk.Label(label=self.txt.refresh)
                 self.refresh_label.set_margin_start(5)
                 self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
                 
@@ -97,8 +97,7 @@ class AutostartTab(Gtk.Box):
                 self.refresh_btn_box.pack_start(self.refresh_revealer, False, False, 0)
                 
                 self.refresh_button.add(self.refresh_btn_box)
-                refresh_tooltip = getattr(self.txt, "refresh_tooltip", "Refresh and Scan for Services")
-                self.refresh_button.set_tooltip_text(refresh_tooltip)
+                self.refresh_button.set_tooltip_text(self.txt.autostart_tooltip_rescan)
                 self.refresh_button.connect("clicked", self.refresh_list)
                 
                 # Hover behavior
@@ -117,7 +116,7 @@ class AutostartTab(Gtk.Box):
                     session_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
                     session_box.set_margin_bottom(5)
 
-                    session_label = Gtk.Label(label=f"{getattr(self.txt, 'autostart_session', 'Session')}: {current_session}")
+                    session_label = Gtk.Label(label=f"{self.txt.autostart_session}: {current_session}")
                     session_label.get_style_context().add_class("session-label")
                     session_box.pack_start(session_label, False, False, 0)
 
@@ -137,7 +136,7 @@ class AutostartTab(Gtk.Box):
 
                 # System autostart apps toggle with better layout
                 toggle1_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-                toggle1_label = Gtk.Label(label=getattr(self.txt, 'autostart_show_system_apps', 'Show system apps'))
+                toggle1_label = Gtk.Label(label=self.txt.autostart_show_system_apps)
                 toggle1_label.get_style_context().add_class("toggle-label")
                 toggle1_label.set_halign(Gtk.Align.START)
                 self.toggle1_switch = Gtk.Switch()
@@ -167,7 +166,7 @@ class AutostartTab(Gtk.Box):
                 apps_section_box.pack_start(apps_icon, False, False, 0)
 
                 apps_title = Gtk.Label()
-                apps_title.set_markup(f"<span weight='bold'>{getattr(self.txt, 'autostart_configured_applications', 'Configured Applications')}</span>")
+                apps_title.set_markup(f"<span weight='bold'>{self.txt.autostart_configured_applications}</span>")
                 apps_title.set_halign(Gtk.Align.START)
                 apps_section_box.pack_start(apps_title, False, False, 0)
 

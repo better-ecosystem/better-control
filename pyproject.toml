@@ -45,6 +45,7 @@ include = [
     "src/better_control.py",
     "src/better_control/data/control.desktop",
     "betterctl.sh",
+    "scripts",
     "Makefile",
     "README.md",
     "LICENSE",

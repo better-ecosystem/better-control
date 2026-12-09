@@ -1,0 +1,778 @@
+# Turkish translations for Better Control.
+# Edit msgstr values, then run scripts/update_translations.py compile.
+msgid ""
+msgstr ""
+"Project-Id-Version: better-control 7.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/better-ecosystem/better-control/"
+"issues\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgctxt "allow"
+msgid "Allow"
+msgstr "İzin Ver"
+
+msgctxt "allowed"
+msgid "Allowed"
+msgstr "İzin Verildi"
+
+msgctxt "app_input_mute"
+msgid "Mute Microphone for this application"
+msgstr "Bu uygulama için mikrofonu sessize al"
+
+msgctxt "app_input_no_apps"
+msgid "No applications using microphone"
+msgstr "Mikrofon kullanan uygulama yok"
+
+msgctxt "app_input_tab_tooltip"
+msgid "Application Microphone Settings"
+msgstr "Uygulama Mikrofon Ayarları"
+
+msgctxt "app_input_title"
+msgid "App Input"
+msgstr "Uygulama Girişi"
+
+msgctxt "app_input_unmute"
+msgid "Unmute Microphone for this application"
+msgstr "Bu uygulama için mikrofonu aç"
+
+msgctxt "app_input_volume"
+msgid "Application Input Volume"
+msgstr "Uygulama Mikrofon Giriş Seviyesi"
+
+msgctxt "app_output_dropdown_tooltip"
+msgid "Select output device for this application"
+msgstr "Bu uygulama için çıkış cihazını seçin"
+
+msgctxt "app_output_mute"
+msgid "Mute"
+msgstr "Sessize Al"
+
+msgctxt "app_output_no_apps"
+msgid "No applications playing audio"
+msgstr "Ses çalan uygulama yok"
+
+msgctxt "app_output_tab_tooltip"
+msgid "Application Output Settings"
+msgstr "Uygulama Çıkış Ayarları"
+
+msgctxt "app_output_title"
+msgid "App Output"
+msgstr "Uygulama Çıkışı"
+
+msgctxt "app_output_unmute"
+msgid "Unmute"
+msgstr "Sesi Aç"
+
+msgctxt "app_output_volume"
+msgid "Application Output Volume"
+msgstr "Uygulama Ses Çıkış Seviyesi"
+
+msgctxt "autostart_configured_applications"
+msgid "Configured Applications"
+msgstr "Yapılandırılmış Uygulamalar"
+
+msgctxt "autostart_session"
+msgid "Session"
+msgstr "Oturum"
+
+msgctxt "autostart_show_system_apps"
+msgid "Show system autostart applications"
+msgstr "Sistem otomatik başlatma uygulamalarını göster"
+
+msgctxt "autostart_title"
+msgid "Autostart Applications"
+msgstr "Otomatik Başlatma Uygulamaları"
+
+msgctxt "autostart_tooltip_rescan"
+msgid "Rescan autostart apps"
+msgstr "Otomatik başlatma uygulamalarını yeniden tara"
+
+msgctxt "battery_balanced"
+msgid "Balanced"
+msgstr "Dengeli"
+
+msgctxt "battery_batteries"
+msgid "Batteries"
+msgstr "Piller"
+
+msgctxt "battery_details"
+msgid "Details"
+msgstr "Ayrıntılar"
+
+msgctxt "battery_no_batteries"
+msgid "No battery detected"
+msgstr "Pil algılanmadı"
+
+msgctxt "battery_overview"
+msgid "Overview"
+msgstr "Genel Bakış"
+
+msgctxt "battery_performance"
+msgid "Performance"
+msgstr "Performans"
+
+msgctxt "battery_power_saving"
+msgid "Power Saving"
+msgstr "Güç Tasarrufu"
+
+msgctxt "battery_title"
+msgid "Battery Dashboard"
+msgstr "Pil Kontrol Paneli"
+
+msgctxt "battery_tooltip_refresh"
+msgid "Refresh Battery Information"
+msgstr "Pil bilgilerini yenile"
+
+msgctxt "block"
+msgid "Block"
+msgstr "Engelle"
+
+msgctxt "blocked"
+msgid "Blocked"
+msgstr "Engellendi"
+
+msgctxt "bluetooth_available_devices"
+msgid "Available Devices"
+msgstr "Mevcut Cihazlar"
+
+msgctxt "bluetooth_connect_failed"
+msgid "Failed to connect to device"
+msgstr "Cihaza bağlanılamadı"
+
+msgctxt "bluetooth_disconnect_failed"
+msgid "Failed to disconnect from device"
+msgstr "Cihaz bağlantısı kesilemedi"
+
+msgctxt "bluetooth_forget_failed"
+msgid "Failed to forget device"
+msgstr "Cihaz unutulamadı"
+
+msgctxt "bluetooth_power"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "bluetooth_scan_devices"
+msgid "Scan for Devices"
+msgstr "Cihazları Tara"
+
+msgctxt "bluetooth_scanning"
+msgid "Scanning..."
+msgstr "Taranıyor..."
+
+msgctxt "bluetooth_title"
+msgid "Bluetooth Devices"
+msgstr "Bluetooth Cihazları"
+
+msgctxt "bluetooth_tooltip_refresh"
+msgid "Scan for Devices"
+msgstr "Cihazları Tara"
+
+msgctxt "bluetooth_try_again"
+msgid "Please try again later."
+msgstr "Lütfen daha sonra tekrar deneyin."
+
+msgctxt "close"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "connect"
+msgid "Connect"
+msgstr "Bağlan"
+
+msgctxt "connected"
+msgid "Connected"
+msgstr "Bağlı"
+
+msgctxt "connecting"
+msgid "Connecting..."
+msgstr "Bağlanıyor..."
+
+msgctxt "disable"
+msgid "Disable"
+msgstr "Devre Dışı Bırak"
+
+msgctxt "disconnect"
+msgid "Disconnect"
+msgstr "Bağlantıyı Kes"
+
+msgctxt "disconnected"
+msgid "Disconnected"
+msgstr "Bağlantı Kesildi"
+
+msgctxt "disconnecting"
+msgid "Disconnecting..."
+msgstr "Bağlantı Kesiliyor..."
+
+msgctxt "display_blue_light"
+msgid "Blue Light"
+msgstr "Mavi Işık"
+
+msgctxt "display_brightness"
+msgid "Screen Brightness"
+msgstr "Ekran Parlaklığı"
+
+msgctxt "display_default"
+msgid "Default"
+msgstr "Varsayılan"
+
+msgctxt "display_flip_controls"
+msgid "Display Flipping"
+msgstr "Ekran Çevirme"
+
+msgctxt "display_inverted"
+msgid "Inverted"
+msgstr "Ters"
+
+msgctxt "display_left"
+msgid "Left"
+msgstr "Sol"
+
+msgctxt "display_orientation"
+msgid "Orientation"
+msgstr "Yönlendirme"
+
+msgctxt "display_right"
+msgid "Right"
+msgstr "Sağ"
+
+msgctxt "display_rotate_ccw"
+msgid "Rotate Counter-clockwise"
+msgstr "Saat yönünün tersine döndür"
+
+msgctxt "display_rotate_cw"
+msgid "Rotate Clockwise"
+msgstr "Saat yönünde döndür"
+
+msgctxt "display_rotation"
+msgid "Rotation Options"
+msgstr "Döndürme Seçenekleri"
+
+msgctxt "display_rotation_help"
+msgid ""
+"Rotation applies right away. It’ll reset if you don’t confirm in 10 seconds."
+msgstr ""
+"Döndürme işlemi hemen uygulanır. Onaylamazsanız 10 saniye içinde eski haline "
+"döner."
+
+msgctxt "display_simple_rotation"
+msgid "Quick Rotation"
+msgstr "Hızlı Döndürme"
+
+msgctxt "display_specific_orientation"
+msgid "Specific Orientation"
+msgstr "Belirli Yön"
+
+msgctxt "display_title"
+msgid "Display Settings"
+msgstr "Ekran Ayarları"
+
+msgctxt "enable"
+msgid "Enable"
+msgstr "Etkinleştir"
+
+msgctxt "forget"
+msgid "Forget"
+msgstr "Unut"
+
+msgctxt "forget_in_progress"
+msgid "Forgetting..."
+msgstr "Unutuluyor..."
+
+msgctxt "loading"
+msgid "Loading..."
+msgstr "Yükleniyor..."
+
+msgctxt "loading_tabs"
+msgid "Loading tabs..."
+msgstr "Sekmeler yükleniyor..."
+
+msgctxt "microphone_tab_input_device"
+msgid "Input Device"
+msgstr "Giriş Aygıtı"
+
+msgctxt "microphone_tab_microphone"
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgctxt "microphone_tab_mute_microphone"
+msgid "Mute Microphone"
+msgstr "Mikrofonu Sessize Al"
+
+msgctxt "microphone_tab_tooltip"
+msgid "Microphone Settings"
+msgstr "Mikrofon Ayarları"
+
+msgctxt "microphone_tab_unmute_microphone"
+msgid "Unmute Microphone"
+msgstr "Mikrofonu Sesli Yap"
+
+msgctxt "microphone_tab_volume"
+msgid "Microphone Volume"
+msgstr "Mikrofon Sesi"
+
+msgctxt "msg_app_url"
+msgid "https://github.com/quantumvoid0/better-control"
+msgstr ""
+
+msgctxt "msg_args_autostart"
+msgid "Starts with the autostart tab open"
+msgstr "Otomatik başlatma sekmesi açık olarak başlar"
+
+msgctxt "msg_args_battery"
+msgid "Starts with the battery tab open"
+msgstr "Pil sekmesi açık olarak başlar"
+
+msgctxt "msg_args_bluetooth"
+msgid "Starts with the bluetooth tab open"
+msgstr "Bluetooth sekmesi açık olarak başlar"
+
+msgctxt "msg_args_display"
+msgid "Starts with the display tab open"
+msgstr "Ekran sekmesi açık olarak başlar"
+
+msgctxt "msg_args_force"
+msgid "Makes the app force to have all dependencies installed"
+msgstr "Tüm bağımlılıkların yüklü olmasını zorunlu kılar"
+
+msgctxt "msg_args_help"
+msgid "Prints this message"
+msgstr "Bu mesajı yazdırır"
+
+msgctxt "msg_args_log"
+msgid ""
+"The program will either log to a file if given a file path,\n"
+" or output to stdout based on the log level if given a value between 0, and "
+"3."
+msgstr ""
+"Program bir dosya yolu verilirse log dosyasına yazar,\n"
+" veya 0 ile 3 arasında bir değer verilirse stdout'a yazar."
+
+msgctxt "msg_args_power"
+msgid "Starts with the power tab open"
+msgstr "Güç sekmesi açık olarak başlar"
+
+msgctxt "msg_args_redact"
+msgid ""
+"Redact sensitive information from logs (network names, device IDs, etc.)"
+msgstr "Loglardan hassas bilgileri gizle (ağ adları, cihaz kimlikleri, vb.)"
+
+msgctxt "msg_args_size"
+msgid "Sets a custom window size"
+msgstr "Özel bir pencere boyutu ayarlar"
+
+msgctxt "msg_args_volume"
+msgid "Starts with the volume tab open"
+msgstr "Ses sekmesi açık olarak başlar"
+
+msgctxt "msg_args_volume_v"
+msgid "Also starts with the volume tab open"
+msgstr "Ayrıca ses sekmesi açık olarak başlar"
+
+msgctxt "msg_args_wifi"
+msgid "Starts with the wifi tab open"
+msgstr "Wi-Fi sekmesi açık olarak başlar"
+
+msgctxt "msg_desc"
+msgid "A sleek GTK-themed control panel for Linux."
+msgstr "Linux için şık bir GTK temalı kontrol paneli."
+
+msgctxt "msg_tab_autostart"
+msgid "Autostart"
+msgstr "Otomatik Başlatma"
+
+msgctxt "msg_tab_battery"
+msgid "Battery"
+msgstr "Pil"
+
+msgctxt "msg_tab_bluetooth"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "msg_tab_display"
+msgid "Display"
+msgstr "Ekran"
+
+msgctxt "msg_tab_power"
+msgid "Power"
+msgstr "Güç"
+
+msgctxt "msg_tab_usbguard"
+msgid "USBGuard"
+msgstr ""
+
+msgctxt "msg_tab_volume"
+msgid "Volume"
+msgstr "Ses"
+
+msgctxt "msg_tab_wifi"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "msg_usage"
+msgid "Usage"
+msgstr "Kullanım"
+
+msgctxt "no_devices"
+msgid "No USB devices connected"
+msgstr "Bağlı USB cihazı yok"
+
+msgctxt "operation_failed"
+msgid "Operation failed"
+msgstr "İşlem başarısız oldu"
+
+msgctxt "permanent_allow"
+msgid "Permanently Allow"
+msgstr "Kalıcı İzin Ver"
+
+msgctxt "permanent_allow_tooltip"
+msgid "Permanently allow this device (adds to policy)"
+msgstr "Bu cihaza kalıcı olarak izin ver (politikaya eklenir)"
+
+msgctxt "permission_allowed"
+msgid "USB permission granted"
+msgstr "USB izni verildi"
+
+msgctxt "permission_blocked"
+msgid "USB permission blocked"
+msgstr "USB izni engellendi"
+
+msgctxt "policy"
+msgid "View Policy"
+msgstr "Politikayı Görüntüle"
+
+msgctxt "policy_error"
+msgid "Failed to load policy"
+msgstr "Politika yüklenemedi"
+
+msgctxt "power_confirm_cancel"
+msgid "Cancel"
+msgstr "İptal"
+
+msgctxt "power_confirm_message"
+msgid "Are you sure you want to {action}?"
+msgstr "{action} işlemini yapmak istediğinizden emin misiniz?"
+
+msgctxt "power_confirm_ok"
+msgid "Confirm"
+msgstr "Onayla"
+
+msgctxt "power_confirm_title"
+msgid "Confirm action"
+msgstr "İşlemi onayla"
+
+msgctxt "power_menu_apply"
+msgid "Apply"
+msgstr "Uygula"
+
+msgctxt "power_menu_buttons"
+msgid "Buttons"
+msgstr "Düğmeler"
+
+msgctxt "power_menu_colors"
+msgid "Colors"
+msgstr "Renkler"
+
+msgctxt "power_menu_commands"
+msgid "Commands"
+msgstr "Komutlar"
+
+msgctxt "power_menu_hibernate"
+msgid "Hibernate"
+msgstr "Hazırda Beklet"
+
+msgctxt "power_menu_keyboard_shortcut"
+msgid "Keyboard Shortcuts"
+msgstr "Klavye Kısayolları"
+
+msgctxt "power_menu_lock"
+msgid "Lock"
+msgstr "Kilitle"
+
+msgctxt "power_menu_logout"
+msgid "Logout"
+msgstr "Oturumu Kapat"
+
+msgctxt "power_menu_reboot"
+msgid "Reboot"
+msgstr "Yeniden Başlat"
+
+msgctxt "power_menu_shortcuts_tab_label"
+msgid "Shortcuts"
+msgstr "Kısayollar"
+
+msgctxt "power_menu_show_hide_buttons"
+msgid "Show/Hide Buttons"
+msgstr "Düğmeleri Göster/Gizle"
+
+msgctxt "power_menu_show_keyboard_shortcut"
+msgid "Show Keyboard Shortcuts"
+msgstr "Klavye Kısayollarını Göster"
+
+msgctxt "power_menu_shutdown"
+msgid "Shutdown"
+msgstr "Kapat"
+
+msgctxt "power_menu_suspend"
+msgid "Suspend"
+msgstr "Beklet"
+
+msgctxt "power_menu_tooltip_hibernate"
+msgid "Hibernate the system"
+msgstr "Sistemi hazırda beklet"
+
+msgctxt "power_menu_tooltip_lock"
+msgid "Lock the screen"
+msgstr "Ekranı kilitle"
+
+msgctxt "power_menu_tooltip_logout"
+msgid "Log out of the current session"
+msgstr "Oturumu kapat"
+
+msgctxt "power_menu_tooltip_reboot"
+msgid "Restart the screen"
+msgstr "Sistemi yeniden başlat"
+
+msgctxt "power_menu_tooltip_shutdown"
+msgid "Power off the screen"
+msgstr "Sistemi kapat"
+
+msgctxt "power_menu_tooltip_suspend"
+msgid "Suspend the system (sleep)"
+msgstr "Sistemi beklet"
+
+msgctxt "power_menu_visibility"
+msgid "Buttons"
+msgstr "Düğmeler"
+
+msgctxt "power_title"
+msgid "Power Management"
+msgstr "Güç Yönetimi"
+
+msgctxt "power_tooltip_menu"
+msgid "Configure Power Menu"
+msgstr "Güç menüsünü yapılandır"
+
+msgctxt "refresh"
+msgid "Refresh"
+msgstr "Yenile"
+
+msgctxt "rejected"
+msgid "Rejected"
+msgstr "Reddedildi"
+
+msgctxt "settings_language"
+msgid "Language"
+msgstr "Dil"
+
+msgctxt "settings_language_changed"
+msgid "Language changed"
+msgstr "Dil değiştirildi"
+
+msgctxt "settings_language_changed_restart"
+msgid "Please restart the application for the language change to take effect."
+msgstr "Dil değişikliği için lütfen uygulamayı yeniden başlatın."
+
+msgctxt "settings_language_default"
+msgid "Default (System)"
+msgstr "Varsayılan (Sistem)"
+
+msgctxt "settings_tab_settings"
+msgid "Tab Settings"
+msgstr "Sekme Ayarları"
+
+msgctxt "settings_title"
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgctxt "settings_vertical_tabs_icon_only_label"
+msgid "Show only icons in vertical tabs"
+msgstr "Dikey sekmelerde yalnızca simgeleri göster"
+
+msgctxt "settings_vertical_tabs_label"
+msgid "Enable Vertical Tabs"
+msgstr "Dikey sekmeleri etkinleştir"
+
+msgctxt "show"
+msgid "Show"
+msgstr "Göster"
+
+msgctxt "usb_connected"
+msgid "{device} connected."
+msgstr "{device} bağlandı."
+
+msgctxt "usb_disconnected"
+msgid "{device} disconnected."
+msgstr "{device} bağlantısı kesildi."
+
+msgctxt "usbguard_active"
+msgid "Active"
+msgstr "Etkin"
+
+msgctxt "usbguard_close"
+msgid "Close"
+msgstr "Kapat"
+
+msgctxt "usbguard_done"
+msgid "Done"
+msgstr "Tamam"
+
+msgctxt "usbguard_error"
+msgid "Error accessing USBGuard"
+msgstr "USBGuard'a erişim hatası"
+
+msgctxt "usbguard_grant_permission"
+msgid "Grant permission"
+msgstr "İzin ver"
+
+msgctxt "usbguard_inactive"
+msgid "Inactive"
+msgstr "Etkin değil"
+
+msgctxt "usbguard_manage"
+msgid "Manage Devices"
+msgstr "Cihazları yönet"
+
+msgctxt "usbguard_manage_help"
+msgid "Uncheck a device to hide it from the main list."
+msgstr "Bir cihazı ana listeden gizlemek için işaretini kaldırın."
+
+msgctxt "usbguard_manage_title"
+msgid "Manage Device Visibility"
+msgstr "Cihaz görünürlüğünü yönet"
+
+msgctxt "usbguard_not_installed"
+msgid "USBGuard not installed"
+msgstr "USBGuard yüklü değil"
+
+msgctxt "usbguard_not_running"
+msgid "USBGuard service not running"
+msgstr "USBGuard servisi çalışmıyor"
+
+msgctxt "usbguard_permission_granted"
+msgid "Permission granted. Log out and back in to apply the group change."
+msgstr ""
+"İzin verildi. Grup değişikliğini uygulamak için oturumu kapatıp yeniden açın."
+
+msgctxt "usbguard_policy_title"
+msgid "USBGuard Policy"
+msgstr "USBGuard ilkesi"
+
+msgctxt "usbguard_refresh"
+msgid "Refresh"
+msgstr "Yenile"
+
+msgctxt "usbguard_title"
+msgid "USB Device Control"
+msgstr "USB Cihaz Kontrolü"
+
+msgctxt "usbguard_working"
+msgid "Working…"
+msgstr "İşleniyor…"
+
+msgctxt "volume_device"
+msgid "Device"
+msgstr "Aygıt"
+
+msgctxt "volume_mute_speaker"
+msgid "Mute Speakers"
+msgstr "Hoparlörü Sessize Al"
+
+msgctxt "volume_output"
+msgid "Output"
+msgstr "Çıkış"
+
+msgctxt "volume_output_combo_tooltip"
+msgid "Select output device for this application"
+msgstr "Bu uygulama için çıkış cihazını seçin"
+
+msgctxt "volume_output_device"
+msgid "Output Device"
+msgstr "Çıkış Aygıtı"
+
+msgctxt "volume_quick_presets"
+msgid "Quick Presets"
+msgstr "Hızlı Ön Ayarlar"
+
+msgctxt "volume_speaker_volume"
+msgid "Speaker Volume"
+msgstr "Hoparlör Sesi"
+
+msgctxt "volume_speakers"
+msgid "Speakers"
+msgstr "Hoparlörler"
+
+msgctxt "volume_tab_tooltip"
+msgid "Speakers Settings"
+msgstr "Hoparlör Ayarları"
+
+msgctxt "volume_title"
+msgid "Volume Settings"
+msgstr "Ses Ayarları"
+
+msgctxt "volume_unmute_speaker"
+msgid "Unmute Speakers"
+msgstr "Hoparlörü Sesli Yap"
+
+msgctxt "wifi_available"
+msgid "Available Networks"
+msgstr "Mevcut Ağlar"
+
+msgctxt "wifi_download"
+msgid "Download"
+msgstr "İndirme"
+
+msgctxt "wifi_forget"
+msgid "Forget"
+msgstr "Unut"
+
+msgctxt "wifi_loading_networks"
+msgid "Loading Networks..."
+msgstr "Ağlar Yükleniyor..."
+
+msgctxt "wifi_network_name"
+msgid "Network Name"
+msgstr "Ağ Adı"
+
+msgctxt "wifi_open_network"
+msgid "Open network"
+msgstr "Açık ağ"
+
+msgctxt "wifi_password"
+msgid "Password"
+msgstr "Parola"
+
+msgctxt "wifi_password_hidden"
+msgid "Hidden"
+msgstr "Gizli"
+
+msgctxt "wifi_power"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "wifi_refresh_tooltip"
+msgid "Refresh Networks"
+msgstr "Ağları Yenile"
+
+msgctxt "wifi_share_scan"
+msgid "Scan to connect"
+msgstr "Bağlanmak için tarayın"
+
+msgctxt "wifi_share_title"
+msgid "Share Network"
+msgstr "Ağı Paylaş"
+
+msgctxt "wifi_speed"
+msgid "Connection Speed"
+msgstr "Bağlantı Hızı"
+
+msgctxt "wifi_title"
+msgid "Wi-Fi Networks"
+msgstr "Wi-Fi Ağları"
+
+msgctxt "wifi_upload"
+msgid "Upload"
+msgstr "Yükleme"

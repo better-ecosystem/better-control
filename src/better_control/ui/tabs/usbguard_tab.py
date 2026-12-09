@@ -84,7 +84,7 @@ class USBGuardTab(Gtk.Box):
 
         title = Gtk.Label()
         title.set_markup(
-            f"<span weight='bold' size='large'>{_escape(getattr(self.txt, 'usbguard_title', 'USBGuard'))}</span>"
+            f"<span weight='bold' size='large'>{_escape(self.txt.usbguard_title)}</span>"
         )
         title.set_halign(Gtk.Align.START)
         top_row.pack_start(title, False, False, 0)
@@ -102,7 +102,7 @@ class USBGuardTab(Gtk.Box):
         )
         self.refresh_spinner = Gtk.Spinner()
         self.refresh_label = Gtk.Label(
-            label=getattr(self.txt, "usbguard_refresh", "Refresh")
+            label=self.txt.usbguard_refresh
         )
 
         revealer = Gtk.Revealer()
@@ -115,9 +115,7 @@ class USBGuardTab(Gtk.Box):
         self.refresh_box.pack_start(self.refresh_spinner, False, False, 0)
         self.refresh_box.pack_start(revealer, False, False, 0)
         self.refresh_button.add(self.refresh_box)
-        self.refresh_button.set_tooltip_text(
-            getattr(self.txt, "refresh_tooltip", "Refresh and scan for devices")
-        )
+        self.refresh_button.set_tooltip_text(self.txt.usbguard_refresh)
         self.refresh_button.connect("clicked", self.refresh_devices)
         self.refresh_button.set_events(
             Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
@@ -168,12 +166,12 @@ class USBGuardTab(Gtk.Box):
 
         button_box = Gtk.Box(spacing=10)
         self.manage_button = Gtk.Button(
-            label=getattr(self.txt, "usbguard_manage", "Manage Devices")
+            label=self.txt.usbguard_manage
         )
         self.manage_button.connect("clicked", self.show_manage_dialog)
         button_box.pack_start(self.manage_button, False, False, 0)
 
-        self.policy_button = Gtk.Button(label=getattr(self.txt, "policy", "View Policy"))
+        self.policy_button = Gtk.Button(label=self.txt.policy)
         self.policy_button.connect("clicked", self.show_policy_dialog)
         button_box.pack_start(self.policy_button, False, False, 0)
         self.pack_end(button_box, False, False, 0)
@@ -254,29 +252,29 @@ class USBGuardTab(Gtk.Box):
         self._set_switch(state["active"])
         if state["active"]:
             self.status_indicator.set_markup(
-                f"<span foreground='green'>● {_escape(getattr(self.txt, 'usbguard_active', 'Active'))}</span>"
+                f"<span foreground='green'>● {_escape(self.txt.usbguard_active)}</span>"
             )
         else:
             color = "red" if state["installed"] else "orange"
-            label = getattr(self.txt, "usbguard_inactive", "Inactive")
+            label = self.txt.usbguard_inactive
             self.status_indicator.set_markup(
                 f"<span foreground='{color}'>○ {_escape(label)}</span>"
             )
 
         self.status_label.set_text("")
         if not state["installed"]:
-            self.show_error(_escape(getattr(self.txt, "usbguard_not_installed", "USBGuard not installed")))
+            self.show_error(_escape(self.txt.usbguard_not_installed))
             return False
         if state["error"]:
             self._show_query_error(state["error"])
             return False
         if not state["active"]:
-            self.show_error(_escape(getattr(self.txt, "usbguard_not_running", "USBGuard service not running")))
+            self.show_error(_escape(self.txt.usbguard_not_running))
             return False
 
         visible = [device for device in state["devices"] if not self.hidden_devices.contains(device.id)]
         if not visible:
-            self.show_error(_escape(getattr(self.txt, "no_devices", "No USB devices connected")))
+            self.show_error(_escape(self.txt.no_devices))
             return False
 
         self._render_devices(visible)
@@ -296,7 +294,7 @@ class USBGuardTab(Gtk.Box):
             self.show_error_with_permission_button()
         else:
             self.show_error(
-                f"{_escape(getattr(self.txt, 'usbguard_error', 'Error accessing USBGuard'))}\n\n{_escape(error)}"
+                f"{_escape(self.txt.usbguard_error)}\n\n{_escape(error)}"
             )
 
     def _render_devices(self, devices: list[USBDevice]) -> None:
@@ -333,9 +331,9 @@ class USBGuardTab(Gtk.Box):
 
         status_colors = {"allow": "green", "block": "red", "reject": "orange"}
         status_labels = {
-            "allow": getattr(self.txt, "allowed", "Allowed"),
-            "block": getattr(self.txt, "blocked", "Blocked"),
-            "reject": getattr(self.txt, "rejected", "Rejected"),
+            "allow": self.txt.allowed,
+            "block": self.txt.blocked,
+            "reject": self.txt.rejected,
         }
         status = device.status.lower()
         status_label = Gtk.Label()
@@ -363,7 +361,7 @@ class USBGuardTab(Gtk.Box):
             actions.pack_start(
                 self._action_button(
                     "emblem-ok-symbolic",
-                    getattr(self.txt, "allow", "Allow"),
+                    self.txt.allow,
                     self.on_allow_device,
                     device.id,
                 ),
@@ -374,10 +372,10 @@ class USBGuardTab(Gtk.Box):
             actions.pack_start(
                 self._action_button(
                     "emblem-default-symbolic",
-                    getattr(self.txt, "permanent_allow", "Permanently Allow"),
+                    self.txt.permanent_allow,
                     self.on_permanent_allow_device,
                     device.id,
-                    getattr(self.txt, "permanent_allow_tooltip", ""),
+                    self.txt.permanent_allow_tooltip,
                 ),
                 False,
                 False,
@@ -387,7 +385,7 @@ class USBGuardTab(Gtk.Box):
             actions.pack_start(
                 self._action_button(
                     "action-unavailable-symbolic",
-                    getattr(self.txt, "block", "Block"),
+                    self.txt.block,
                     self.on_block_device,
                     device.id,
                 ),
@@ -462,7 +460,7 @@ class USBGuardTab(Gtk.Box):
             return
         self._operation_running = True
         self.status_label.set_markup(
-            f"<i>{_escape(getattr(self.txt, 'usbguard_working', 'Working…'))}</i>"
+            f"<i>{_escape(self.txt.usbguard_working)}</i>"
         )
 
         def worker() -> None:
@@ -479,7 +477,7 @@ class USBGuardTab(Gtk.Box):
             self.logging.log(LogLevel.Info, message)
             self.refresh_devices()
         else:
-            self.show_error(_escape(getattr(self.txt, "operation_failed", "Operation failed")))
+            self.show_error(_escape(self.txt.operation_failed))
         return False
 
     def on_allow_device(self, widget, device_id: str) -> None:
@@ -513,7 +511,7 @@ class USBGuardTab(Gtk.Box):
         try:
             devices = list_devices(self.logging)
         except USBGuardError as error:
-            self.show_error(f"{_escape(getattr(self.txt, 'policy_error', 'Failed to load devices'))}\n\n{_escape(error)}")
+            self.show_error(f"{_escape(self.txt.policy_error)}\n\n{_escape(error)}")
             return
 
         missing = [
@@ -525,16 +523,16 @@ class USBGuardTab(Gtk.Box):
             devices.append(USBDevice(device_id, "hidden", "hidden (disconnected)"))
 
         if not devices:
-            self.show_error(_escape(getattr(self.txt, "no_devices", "No USB devices connected")))
+            self.show_error(_escape(self.txt.no_devices))
             return
 
         dialog = Gtk.Dialog(
-            title=getattr(self.txt, "usbguard_manage_title", "Manage Device Visibility"),
+            title=self.txt.usbguard_manage_title,
             parent=self.get_toplevel(),
             flags=Gtk.DialogFlags.MODAL,
         )
         dialog.add_button(
-            getattr(self.txt, "usbguard_done", "Done"), Gtk.ResponseType.OK
+            self.txt.usbguard_done, Gtk.ResponseType.OK
         )
 
         content = dialog.get_content_area()
@@ -544,13 +542,7 @@ class USBGuardTab(Gtk.Box):
         content.set_margin_top(10)
         content.set_margin_bottom(10)
 
-        help_label = Gtk.Label(
-            label=getattr(
-                self.txt,
-                "usbguard_manage_help",
-                "Uncheck a device to hide it from the main list.",
-            )
-        )
+        help_label = Gtk.Label(label=self.txt.usbguard_manage_help)
         help_label.set_xalign(0)
         content.pack_start(help_label, False, False, 0)
 
@@ -609,17 +601,17 @@ class USBGuardTab(Gtk.Box):
             text = policy_text(self.logging)
         except USBGuardError as error:
             self.show_error(
-                f"{_escape(getattr(self.txt, 'policy_error', 'Failed to load policy'))}\n\n{_escape(error)}"
+                f"{_escape(self.txt.policy_error)}\n\n{_escape(error)}"
             )
             return
 
         dialog = Gtk.Dialog(
-            title=getattr(self.txt, "usbguard_policy_title", "USBGuard Policy"),
+            title=self.txt.usbguard_policy_title,
             parent=self.get_toplevel(),
             flags=Gtk.DialogFlags.MODAL,
         )
         dialog.add_button(
-            getattr(self.txt, "usbguard_close", "Close"), Gtk.ResponseType.CLOSE
+            self.txt.usbguard_close, Gtk.ResponseType.CLOSE
         )
 
         textview = Gtk.TextView()
@@ -688,9 +680,7 @@ class USBGuardTab(Gtk.Box):
         box.pack_start(label, False, False, 0)
 
         button = Gtk.Button(
-            label=getattr(
-                self.txt, "usbguard_grant_permission", "Grant permission"
-            )
+            label=self.txt.usbguard_grant_permission
         )
         button.connect("clicked", self.on_grant_permissions)
         box.pack_start(button, False, False, 0)
@@ -703,7 +693,7 @@ class USBGuardTab(Gtk.Box):
             return
         self._operation_running = True
         self.status_label.set_markup(
-            f"<i>{_escape(getattr(self.txt, 'usbguard_working', 'Working…'))}</i>"
+            f"<i>{_escape(self.txt.usbguard_working)}</i>"
         )
 
         def worker() -> None:
@@ -718,15 +708,7 @@ class USBGuardTab(Gtk.Box):
         self._operation_running = False
         self.status_label.set_text("")
         if success:
-            self.show_error(
-                _escape(
-                    getattr(
-                        self.txt,
-                        "usbguard_permission_granted",
-                        "Permission granted. Log out and back in to apply the group change.",
-                    )
-                )
-            )
+            self.show_error(_escape(self.txt.usbguard_permission_granted))
         else:
             self.show_error_with_permission_button()
         return False

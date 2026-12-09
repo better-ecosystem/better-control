@@ -6,34 +6,43 @@ Feel free to propose PRs and suggest new features or improvements.
 
 ## Translations
 
-Translations live in `src/better_control/core/translations.py`. Every language
-class inherits from `English`, so only the strings that differ need to be
-defined.
+English source strings live in `English` in
+`src/better_control/core/translations.py`. Translations live in
+`src/better_control/locale/<code>/LC_MESSAGES/better_control.po` and are
+compiled to `.mo` files by `scripts/update_translations.py`. Both the `.po`
+sources and the compiled `.mo` files are committed. The compile and update
+commands need GNU gettext (`msgfmt` and `msgmerge`); the check command only
+needs Python.
 
-1. Add a class that subclasses `English` and calls `super().__init__()` before
-   overriding strings:
+To add or change a string:
 
-   ```python
-   class Dutch(English):
-       def __init__(self):
-           super().__init__()
-           self.settings_title = "Instellingen"
-   ```
-
-2. Register the language code in `src/better_control/app.py` (`LANGUAGES`) and
-   in `src/better_control/core/translations.py` (`get_translations`).
-
-3. Add the language to the combo box in
-   `src/better_control/ui/tabs/settings_tab.py`.
-
-4. Run a quick completeness check:
+1. Add or edit the value in `English`.
+2. Regenerate the template and merge it into every catalog:
 
    ```sh
-   PYTHONPATH=src python3 - <<'EOF'
-   from better_control.core.translations import Dutch, English
-   assert not set(vars(English())) - set(vars(Dutch()))
-   EOF
+   make translations-update
    ```
+
+   This runs `msgmerge`, so new strings are added as untranslated entries.
+3. Translate the `msgstr` values in the `.po` files.
+4. Compile and validate:
+
+   ```sh
+   make translations
+   make translations-check
+   ```
+
+To add a language:
+
+1. Add the language code and native name to `LANGUAGES` in
+   `core/translations.py`.
+2. Copy an existing catalog to
+   `locale/<code>/LC_MESSAGES/better_control.po`, update its `Language`
+   header, and translate the entries.
+3. Run `make translations` and `make translations-check`.
+
+Keep the `{placeholders}` in each `msgstr` identical to the English `msgid`;
+the check target rejects mismatches.
 
 ## Versioning
 

@@ -18,6 +18,8 @@ from better_control.services.swaywm import get_sway_startup_apps, toggle_sway_st
 USER_AUTOSTART_DIR = Path.home() / ".config" / "autostart"
 SYSTEM_AUTOSTART_DIR = Path("/etc/xdg/autostart")
 
+OVERRIDE_MARKER = "X-Better-Control-Override=true"
+
 
 @dataclass
 class StartupApp:
@@ -108,6 +110,13 @@ def discover_startup_apps(
     return apps
 
 
+def _is_override(path: Path) -> bool:
+    try:
+        return OVERRIDE_MARKER in path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
 def _write_override(path: Path, hidden: bool) -> bool:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -115,7 +124,7 @@ def _write_override(path: Path, hidden: bool) -> bool:
             "[Desktop Entry]\n"
             "Type=Application\n"
             f"Hidden={'true' if hidden else 'false'}\n"
-            "X-Better-Control-Override=true\n",
+            f"{OVERRIDE_MARKER}\n",
             encoding="utf-8",
         )
         return True
@@ -141,7 +150,10 @@ def _set_hidden(path: Path, hidden: bool) -> bool:
 
 
 def set_desktop_enabled(app: StartupApp, enabled: bool) -> bool:
-    if app.path.parent == USER_AUTOSTART_DIR:
+    # A user file carrying the marker is our stub for a system-wide entry, not
+    # a standalone user entry. Treating it as a user entry used to rename or
+    # rewrite the stub instead of removing it, leaving a broken shadow entry.
+    if app.path.parent == USER_AUTOSTART_DIR and not _is_override(app.path):
         target = USER_AUTOSTART_DIR / f"{app.name}.desktop"
         if not enabled:
             if app.path.name.endswith(".desktop.disabled"):
@@ -169,20 +181,22 @@ def set_desktop_enabled(app: StartupApp, enabled: bool) -> bool:
     # again must remove the override: leaving a Hidden=false stub behind
     # would shadow the real desktop entry and lose its Exec line.
     override = USER_AUTOSTART_DIR / f"{app.name}.desktop"
+    stale_disabled = USER_AUTOSTART_DIR / f"{app.name}.desktop.disabled"
     if enabled:
-        if not override.exists():
-            return True
-        try:
-            text = override.read_text(encoding="utf-8")
-        except OSError:
-            return False
-        if "X-Better-Control-Override=true" not in text:
-            return True
-        try:
-            override.unlink()
-            return True
-        except OSError:
-            return False
+        # Remove both the normal override and any stale one renamed by an
+        # older version. Never remove a real user desktop file.
+        for candidate in (override, stale_disabled):
+            if not candidate.exists() or not _is_override(candidate):
+                continue
+            try:
+                candidate.unlink()
+            except OSError:
+                return False
+        return True
+
+    # Refuse to overwrite a user's own desktop file with a hidden stub.
+    if override.exists() and not _is_override(override):
+        return False
     return _write_override(override, hidden=True)
 
 

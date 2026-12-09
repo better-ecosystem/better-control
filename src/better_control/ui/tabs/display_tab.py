@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+from typing import Any
+
 import gi  # type: ignore
 
 from better_control.core.logger import LogLevel, Logger
@@ -14,10 +16,18 @@ from better_control.services.display import apply_blue_light, get_brightness, se
 class DisplayTab(Gtk.Box):
     """Display settings tab"""
 
-    def __init__(self, logging: Logger, txt: Translation):
+    def __init__(
+        self,
+        logging: Logger,
+        txt: Translation,
+        settings: dict[str, Any] | None = None,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.txt = txt
         self.logging = logging
+        # Share the main window's settings so a later full save cannot drop
+        # the gamma value written by this tab.
+        self.settings = settings if settings is not None else load_settings(logging)
         self.update_timeout_id = None
         self.update_interval = 1000
         self.is_visible = False
@@ -141,8 +151,7 @@ class DisplayTab(Gtk.Box):
         self.bluelight_scale = Gtk.Scale.new_with_range(
             Gtk.Orientation.HORIZONTAL, 0, 100, 1
         )
-        settings = load_settings(self.logging)
-        saved_gamma = settings.get("gamma", 6500)
+        saved_gamma = self.settings.get("gamma", 6500)
         self._saved_gamma = saved_gamma
         # Convert temperature to percentage
         percentage = (saved_gamma - 2500) / 40  # (6500-2500)/100 = 40
@@ -213,9 +222,8 @@ class DisplayTab(Gtk.Box):
         self._bluelight_timeout_id = None
         temperature = 2500 + int(self.bluelight_scale.get_value()) * 40
         if self._saved_gamma != temperature:
-            settings = load_settings(self.logging)
-            settings["gamma"] = temperature
-            save_settings(settings, self.logging)
+            self.settings["gamma"] = temperature
+            save_settings(self.settings, self.logging)
             self._saved_gamma = temperature
         apply_blue_light(temperature, self.logging)
         return False
@@ -243,9 +251,7 @@ class DisplayTab(Gtk.Box):
     def on_mapped(self, widget):
         """Called when the widget becomes visible"""
         self.is_visible = True
-        self._saved_gamma = load_settings(self.logging).get(
-            "gamma", self._saved_gamma
-        )
+        self._saved_gamma = self.settings.get("gamma", self._saved_gamma)
         self.refresh_display_settings()
         self.start_auto_update()
         self.logging.log(LogLevel.Info, "Display tab became visible, starting auto-update")

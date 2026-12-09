@@ -6,10 +6,19 @@ PREFIX ?= /usr
 INSTALL_DIR = $(DESTDIR)$(PREFIX)/share/better-control
 BIN_DIR = $(DESTDIR)$(PREFIX)/bin
 
-.PHONY: all install uninstall clean
+.PHONY: all install uninstall clean translations translations-update translations-check
 
 all:
 	@echo "Run 'make install' to install Better Control"
+
+translations:
+	python3 scripts/update_translations.py compile
+
+translations-update:
+	python3 scripts/update_translations.py sync
+
+translations-check:
+	python3 scripts/update_translations.py check
 
 install:
 	@echo "Installing Better Control..."

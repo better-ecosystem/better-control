@@ -1,0 +1,783 @@
+# Russian translations for Better Control.
+# Edit msgstr values, then run scripts/update_translations.py compile.
+msgid ""
+msgstr ""
+"Project-Id-Version: better-control 7.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/better-ecosystem/better-control/"
+"issues\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgctxt "allow"
+msgid "Allow"
+msgstr "Разрешить"
+
+msgctxt "allowed"
+msgid "Allowed"
+msgstr "Разрешено"
+
+msgctxt "app_input_mute"
+msgid "Mute Microphone for this application"
+msgstr "Заглушить микрофон этому приложению"
+
+msgctxt "app_input_no_apps"
+msgid "No applications using microphone"
+msgstr "Ни одно приложение не использует микрофон"
+
+msgctxt "app_input_tab_tooltip"
+msgid "Application Microphone Settings"
+msgstr "Параметры микрофона приложения"
+
+msgctxt "app_input_title"
+msgid "App Input"
+msgstr "Ввод приложения"
+
+msgctxt "app_input_unmute"
+msgid "Unmute Microphone for this application"
+msgstr "Отключить глушение микрофона этому приложению"
+
+msgctxt "app_input_volume"
+msgid "Application Input Volume"
+msgstr "Громкость ввода приложения"
+
+msgctxt "app_output_dropdown_tooltip"
+msgid "Select output device for this application"
+msgstr "Выберите устройство выбора для этого приложения"
+
+msgctxt "app_output_mute"
+msgid "Mute"
+msgstr "Заглушить"
+
+msgctxt "app_output_no_apps"
+msgid "No applications playing audio"
+msgstr "Ни в одном приложении не проигрывается аудио"
+
+msgctxt "app_output_tab_tooltip"
+msgid "Application Output Settings"
+msgstr "Параметры вывода приложения"
+
+msgctxt "app_output_title"
+msgid "App Output"
+msgstr "Вывод приложения"
+
+msgctxt "app_output_unmute"
+msgid "Unmute"
+msgstr "Отключить глушение"
+
+msgctxt "app_output_volume"
+msgid "Application Output Volume"
+msgstr "Громкость вывода приложения"
+
+msgctxt "autostart_configured_applications"
+msgid "Configured Applications"
+msgstr "Настроенные приложения"
+
+msgctxt "autostart_session"
+msgid "Session"
+msgstr "Сессия"
+
+msgctxt "autostart_show_system_apps"
+msgid "Show system autostart applications"
+msgstr "Показать системные приложения в автозапуске"
+
+msgctxt "autostart_title"
+msgid "Autostart Applications"
+msgstr "Приложения в автозапуске"
+
+msgctxt "autostart_tooltip_rescan"
+msgid "Rescan autostart apps"
+msgstr "Пересканировать приложения в автозапуске"
+
+msgctxt "battery_balanced"
+msgid "Balanced"
+msgstr "Сбалансированный"
+
+msgctxt "battery_batteries"
+msgid "Batteries"
+msgstr "Батареи"
+
+msgctxt "battery_details"
+msgid "Details"
+msgstr "Подробности"
+
+msgctxt "battery_no_batteries"
+msgid "No battery detected"
+msgstr "Батареи отсутствуют"
+
+msgctxt "battery_overview"
+msgid "Overview"
+msgstr "Просмотр"
+
+msgctxt "battery_performance"
+msgid "Performance"
+msgstr "Макс. производительность"
+
+msgctxt "battery_power_saving"
+msgid "Power Saving"
+msgstr "Энергосбережение"
+
+msgctxt "battery_title"
+msgid "Battery Dashboard"
+msgstr "Дэшборд батареи"
+
+msgctxt "battery_tooltip_refresh"
+msgid "Refresh Battery Information"
+msgstr "Обновить информацию о батареях"
+
+msgctxt "block"
+msgid "Block"
+msgstr "Запретить"
+
+msgctxt "blocked"
+msgid "Blocked"
+msgstr "Запрещено"
+
+msgctxt "bluetooth_available_devices"
+msgid "Available Devices"
+msgstr "Доступные устройства"
+
+msgctxt "bluetooth_connect_failed"
+msgid "Failed to connect to device"
+msgstr "Не удалось подключиться к устройству"
+
+msgctxt "bluetooth_disconnect_failed"
+msgid "Failed to disconnect from device"
+msgstr "Не удалось отключиться от устройсва"
+
+msgctxt "bluetooth_forget_failed"
+msgid "Failed to forget device"
+msgstr "Не удалось разорвать сопряжение"
+
+msgctxt "bluetooth_power"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "bluetooth_scan_devices"
+msgid "Scan for Devices"
+msgstr "Поиск устройств"
+
+msgctxt "bluetooth_scanning"
+msgid "Scanning..."
+msgstr "Поиск..."
+
+msgctxt "bluetooth_title"
+msgid "Bluetooth Devices"
+msgstr "Устройства Bluetooth"
+
+msgctxt "bluetooth_tooltip_refresh"
+msgid "Scan for Devices"
+msgstr "Поиск устройств"
+
+msgctxt "bluetooth_try_again"
+msgid "Please try again later."
+msgstr "Попробуйте позже"
+
+msgctxt "close"
+msgid "Close"
+msgstr "Закрыть"
+
+msgctxt "connect"
+msgid "Connect"
+msgstr "Подключить"
+
+msgctxt "connected"
+msgid "Connected"
+msgstr "Подключено"
+
+msgctxt "connecting"
+msgid "Connecting..."
+msgstr "Подключение..."
+
+msgctxt "disable"
+msgid "Disable"
+msgstr "Выключить"
+
+msgctxt "disconnect"
+msgid "Disconnect"
+msgstr "Отключить"
+
+msgctxt "disconnected"
+msgid "Disconnected"
+msgstr "Не подключено"
+
+msgctxt "disconnecting"
+msgid "Disconnecting..."
+msgstr "Отключение..."
+
+msgctxt "display_blue_light"
+msgid "Blue Light"
+msgstr "Синий цвет"
+
+msgctxt "display_brightness"
+msgid "Screen Brightness"
+msgstr "Яркость экрана"
+
+msgctxt "display_default"
+msgid "Default"
+msgstr "Стандарт"
+
+msgctxt "display_flip_controls"
+msgid "Display Flipping"
+msgstr "Поворот экрана"
+
+msgctxt "display_inverted"
+msgid "Inverted"
+msgstr "Снизу вверх"
+
+msgctxt "display_left"
+msgid "Left"
+msgstr "Влево"
+
+msgctxt "display_orientation"
+msgid "Orientation"
+msgstr "Угол поворота"
+
+msgctxt "display_right"
+msgid "Right"
+msgstr "Вправо"
+
+msgctxt "display_rotate_ccw"
+msgid "Rotate Counter-clockwise"
+msgstr "Повернуть против часовой"
+
+msgctxt "display_rotate_cw"
+msgid "Rotate Clockwise"
+msgstr "Повернутьпо часовой"
+
+msgctxt "display_rotation"
+msgid "Rotation Options"
+msgstr "Параметры поворота"
+
+msgctxt "display_rotation_help"
+msgid ""
+"Rotation applies right away. It’ll reset if you don’t confirm in 10 seconds."
+msgstr ""
+"Поворот применится немедленно. Через 10 секунд без подтверждения произойдёт "
+"сброс."
+
+msgctxt "display_simple_rotation"
+msgid "Quick Rotation"
+msgstr "Быстрый поворот"
+
+msgctxt "display_specific_orientation"
+msgid "Specific Orientation"
+msgstr "Точный поворот"
+
+msgctxt "display_title"
+msgid "Display Settings"
+msgstr "Параметры экрана"
+
+msgctxt "enable"
+msgid "Enable"
+msgstr "Включить"
+
+msgctxt "forget"
+msgid "Forget"
+msgstr "Разовать сопряжение"
+
+msgctxt "forget_in_progress"
+msgid "Forgetting..."
+msgstr "Идёт разрыв сопряжения..."
+
+msgctxt "loading"
+msgid "Loading..."
+msgstr "Загрузка..."
+
+msgctxt "loading_tabs"
+msgid "Loading tabs..."
+msgstr "Загрузка вкладок..."
+
+msgctxt "microphone_tab_input_device"
+msgid "Input Device"
+msgstr "Устройство ввода"
+
+msgctxt "microphone_tab_microphone"
+msgid "Microphone"
+msgstr "Микрофон"
+
+msgctxt "microphone_tab_mute_microphone"
+msgid "Mute Microphone"
+msgstr "Заглушить микрофон"
+
+msgctxt "microphone_tab_tooltip"
+msgid "Microphone Settings"
+msgstr "Параметры микрофона"
+
+msgctxt "microphone_tab_unmute_microphone"
+msgid "Unmute Microphone"
+msgstr "Отключить глушение микрофона"
+
+msgctxt "microphone_tab_volume"
+msgid "Microphone Volume"
+msgstr "Громкость микрофона"
+
+msgctxt "msg_app_url"
+msgid "https://github.com/quantumvoid0/better-control"
+msgstr ""
+
+msgctxt "msg_args_autostart"
+msgid "Starts with the autostart tab open"
+msgstr "При запуске, открывает вкладку автозапуска"
+
+msgctxt "msg_args_battery"
+msgid "Starts with the battery tab open"
+msgstr "При запуске, открывает вкладку управления батареей"
+
+msgctxt "msg_args_bluetooth"
+msgid "Starts with the bluetooth tab open"
+msgstr "При запуске, открывает вкладку управления Bluetooth"
+
+msgctxt "msg_args_display"
+msgid "Starts with the display tab open"
+msgstr "При запуске, открывает вкладку настройки экранов"
+
+msgctxt "msg_args_force"
+msgid "Makes the app force to have all dependencies installed"
+msgstr ""
+"Принуждает приложение запускаться только в случае, если установлены все "
+"зависимости"
+
+msgctxt "msg_args_help"
+msgid "Prints this message"
+msgstr "Выводит это сообщение"
+
+msgctxt "msg_args_log"
+msgid ""
+"The program will either log to a file if given a file path,\n"
+" or output to stdout based on the log level if given a value between 0, and "
+"3."
+msgstr ""
+"Программа либо выведет логи в файл, если таков указан,\n"
+" либо в stdout на основе уровня логов от 0 до 3"
+
+msgctxt "msg_args_power"
+msgid "Starts with the power tab open"
+msgstr "При запуске, открывает вкладку управления питанием"
+
+msgctxt "msg_args_redact"
+msgid ""
+"Redact sensitive information from logs (network names, device IDs, etc.)"
+msgstr ""
+"Меняет важную информацию об оборудовании (имена сетей, идентификаторы "
+"устройств, т.д.)"
+
+msgctxt "msg_args_size"
+msgid "Sets a custom window size"
+msgstr "Устанавливает указанный пользователем размер окна"
+
+msgctxt "msg_args_volume"
+msgid "Starts with the volume tab open"
+msgstr "При запуске, открывает вкладку управления громкостью"
+
+msgctxt "msg_args_volume_v"
+msgid "Also starts with the volume tab open"
+msgstr "Также, при запуске, открывает вкладку управления громкостью"
+
+msgctxt "msg_args_wifi"
+msgid "Starts with the wifi tab open"
+msgstr "При запуске, открывает вкладку управления сетями Wi-Fi"
+
+msgctxt "msg_desc"
+msgid "A sleek GTK-themed control panel for Linux."
+msgstr "Красивая панель управления для Linux на тулките GTK"
+
+msgctxt "msg_tab_autostart"
+msgid "Autostart"
+msgstr "Автозапуск"
+
+msgctxt "msg_tab_battery"
+msgid "Battery"
+msgstr "Батарея"
+
+msgctxt "msg_tab_bluetooth"
+msgid "Bluetooth"
+msgstr ""
+
+msgctxt "msg_tab_display"
+msgid "Display"
+msgstr "Экран"
+
+msgctxt "msg_tab_power"
+msgid "Power"
+msgstr "Питание"
+
+msgctxt "msg_tab_usbguard"
+msgid "USBGuard"
+msgstr ""
+
+msgctxt "msg_tab_volume"
+msgid "Volume"
+msgstr "Громкость"
+
+msgctxt "msg_tab_wifi"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "msg_usage"
+msgid "Usage"
+msgstr "Инструкция"
+
+msgctxt "no_devices"
+msgid "No USB devices connected"
+msgstr "Ни одно USB-устройство не подключено"
+
+msgctxt "operation_failed"
+msgid "Operation failed"
+msgstr "Операция провалена"
+
+msgctxt "permanent_allow"
+msgid "Permanently Allow"
+msgstr "Разрешить временно"
+
+msgctxt "permanent_allow_tooltip"
+msgid "Permanently allow this device (adds to policy)"
+msgstr "Разрешить навсегда (добавить в политику)"
+
+msgctxt "permission_allowed"
+msgid "USB permission granted"
+msgstr "Доступ к USB разрешён"
+
+msgctxt "permission_blocked"
+msgid "USB permission blocked"
+msgstr "Доступ к USB запрещён"
+
+msgctxt "policy"
+msgid "View Policy"
+msgstr "Просмотреть политику"
+
+msgctxt "policy_error"
+msgid "Failed to load policy"
+msgstr "Не удалось загрузить политику"
+
+msgctxt "power_confirm_cancel"
+msgid "Cancel"
+msgstr "Отмена"
+
+msgctxt "power_confirm_message"
+msgid "Are you sure you want to {action}?"
+msgstr "Вы уверены, что хотите {action}?"
+
+msgctxt "power_confirm_ok"
+msgid "Confirm"
+msgstr "Подтвердить"
+
+msgctxt "power_confirm_title"
+msgid "Confirm action"
+msgstr "Подтвердите действие"
+
+msgctxt "power_menu_apply"
+msgid "Apply"
+msgstr "Применить"
+
+msgctxt "power_menu_buttons"
+msgid "Buttons"
+msgstr "Кнопки"
+
+msgctxt "power_menu_colors"
+msgid "Colors"
+msgstr "Цвета"
+
+msgctxt "power_menu_commands"
+msgid "Commands"
+msgstr "Комманды"
+
+msgctxt "power_menu_hibernate"
+msgid "Hibernate"
+msgstr "Гибернация"
+
+msgctxt "power_menu_keyboard_shortcut"
+msgid "Keyboard Shortcuts"
+msgstr "Комбинации клавиш"
+
+msgctxt "power_menu_lock"
+msgid "Lock"
+msgstr "Запереть"
+
+msgctxt "power_menu_logout"
+msgid "Logout"
+msgstr "Завершить сеанс"
+
+msgctxt "power_menu_reboot"
+msgid "Reboot"
+msgstr "Перезагрузка"
+
+msgctxt "power_menu_shortcuts_tab_label"
+msgid "Shortcuts"
+msgstr "Ссылки"
+
+msgctxt "power_menu_show_hide_buttons"
+msgid "Show/Hide Buttons"
+msgstr "Показать/Спрятать кнопки"
+
+msgctxt "power_menu_show_keyboard_shortcut"
+msgid "Show Keyboard Shortcuts"
+msgstr "Показать комбинации клавиш"
+
+msgctxt "power_menu_shutdown"
+msgid "Shutdown"
+msgstr "Выключение"
+
+msgctxt "power_menu_suspend"
+msgid "Suspend"
+msgstr "Спящий режим"
+
+msgctxt "power_menu_tooltip_hibernate"
+msgid "Hibernate the system"
+msgstr "Гибернировать устройство"
+
+msgctxt "power_menu_tooltip_lock"
+msgid "Lock the screen"
+msgstr "Запереть экран"
+
+msgctxt "power_menu_tooltip_logout"
+msgid "Log out of the current session"
+msgstr "Завершить текуший сеанс"
+
+msgctxt "power_menu_tooltip_reboot"
+msgid "Restart the screen"
+msgstr "Перезагрузить устройство"
+
+msgctxt "power_menu_tooltip_shutdown"
+msgid "Power off the screen"
+msgstr "Выключить устройство"
+
+msgctxt "power_menu_tooltip_suspend"
+msgid "Suspend the system (sleep)"
+msgstr "Перевести устройство в спящий режим"
+
+msgctxt "power_menu_visibility"
+msgid "Buttons"
+msgstr "Кнопки"
+
+msgctxt "power_title"
+msgid "Power Management"
+msgstr "Управление питанием"
+
+msgctxt "power_tooltip_menu"
+msgid "Configure Power Menu"
+msgstr "Настройка меню питания"
+
+msgctxt "refresh"
+msgid "Refresh"
+msgstr "Обновить"
+
+msgctxt "rejected"
+msgid "Rejected"
+msgstr "Отклонено"
+
+msgctxt "settings_language"
+msgid "Language"
+msgstr "Язык"
+
+msgctxt "settings_language_changed"
+msgid "Language changed"
+msgstr "Язык изменён"
+
+msgctxt "settings_language_changed_restart"
+msgid "Please restart the application for the language change to take effect."
+msgstr "Перезапустите приложение для смены языка."
+
+msgctxt "settings_language_default"
+msgid "Default (System)"
+msgstr "По умолчанию (система)"
+
+msgctxt "settings_tab_settings"
+msgid "Tab Settings"
+msgstr "Параметры вкладок"
+
+msgctxt "settings_title"
+msgid "Settings"
+msgstr "Параметры"
+
+msgctxt "settings_vertical_tabs_icon_only_label"
+msgid "Show only icons in vertical tabs"
+msgstr "Показывать только значки на вертикальных вкладках"
+
+msgctxt "settings_vertical_tabs_label"
+msgid "Enable Vertical Tabs"
+msgstr "Включить вертикальные вкладки"
+
+msgctxt "show"
+msgid "Show"
+msgstr "Показать"
+
+msgctxt "usb_connected"
+msgid "{device} connected."
+msgstr "{device} подключено."
+
+msgctxt "usb_disconnected"
+msgid "{device} disconnected."
+msgstr "{device} отключено."
+
+msgctxt "usbguard_active"
+msgid "Active"
+msgstr "Активен"
+
+msgctxt "usbguard_close"
+msgid "Close"
+msgstr "Закрыть"
+
+msgctxt "usbguard_done"
+msgid "Done"
+msgstr "Готово"
+
+msgctxt "usbguard_error"
+msgid "Error accessing USBGuard"
+msgstr "Ошибка доступа к USBGuard"
+
+msgctxt "usbguard_grant_permission"
+msgid "Grant permission"
+msgstr "Выдать разрешение"
+
+msgctxt "usbguard_inactive"
+msgid "Inactive"
+msgstr "Неактивен"
+
+msgctxt "usbguard_manage"
+msgid "Manage Devices"
+msgstr "Управление устройствами"
+
+msgctxt "usbguard_manage_help"
+msgid "Uncheck a device to hide it from the main list."
+msgstr "Снимите флажок, чтобы скрыть устройство из основного списка."
+
+msgctxt "usbguard_manage_title"
+msgid "Manage Device Visibility"
+msgstr "Видимость устройств"
+
+msgctxt "usbguard_not_installed"
+msgid "USBGuard not installed"
+msgstr "USBGuard не установлен"
+
+msgctxt "usbguard_not_running"
+msgid "USBGuard service not running"
+msgstr "Служба USBGuard не запущена"
+
+msgctxt "usbguard_permission_granted"
+msgid "Permission granted. Log out and back in to apply the group change."
+msgstr ""
+"Разрешение выдано. Выйдите и войдите снова, чтобы применить изменения группы."
+
+msgctxt "usbguard_policy_title"
+msgid "USBGuard Policy"
+msgstr "Политика USBGuard"
+
+msgctxt "usbguard_refresh"
+msgid "Refresh"
+msgstr "Обновить"
+
+msgctxt "usbguard_title"
+msgid "USB Device Control"
+msgstr "Управление устройствами USB"
+
+msgctxt "usbguard_working"
+msgid "Working…"
+msgstr "Выполняется…"
+
+msgctxt "volume_device"
+msgid "Device"
+msgstr "Устройство"
+
+msgctxt "volume_mute_speaker"
+msgid "Mute Speakers"
+msgstr "Заглушить динамики"
+
+msgctxt "volume_output"
+msgid "Output"
+msgstr "Вывод"
+
+msgctxt "volume_output_combo_tooltip"
+msgid "Select output device for this application"
+msgstr "Выберите устройство вывода для этого приложения"
+
+msgctxt "volume_output_device"
+msgid "Output Device"
+msgstr "Устройство вывода"
+
+msgctxt "volume_quick_presets"
+msgid "Quick Presets"
+msgstr "Быстрые преднастройки"
+
+msgctxt "volume_speaker_volume"
+msgid "Speaker Volume"
+msgstr "Громкость динамика"
+
+msgctxt "volume_speakers"
+msgid "Speakers"
+msgstr "Динамики"
+
+msgctxt "volume_tab_tooltip"
+msgid "Speakers Settings"
+msgstr "Параметры динамиков"
+
+msgctxt "volume_title"
+msgid "Volume Settings"
+msgstr "Параметры громкости"
+
+msgctxt "volume_unmute_speaker"
+msgid "Unmute Speakers"
+msgstr "Отключить глушение динамиков"
+
+msgctxt "wifi_available"
+msgid "Available Networks"
+msgstr "Доступные сети"
+
+msgctxt "wifi_download"
+msgid "Download"
+msgstr "Скачивание"
+
+msgctxt "wifi_forget"
+msgid "Forget"
+msgstr "Забыть"
+
+msgctxt "wifi_loading_networks"
+msgid "Loading Networks..."
+msgstr "Загрузка сетей..."
+
+msgctxt "wifi_network_name"
+msgid "Network Name"
+msgstr "Имя сети"
+
+msgctxt "wifi_open_network"
+msgid "Open network"
+msgstr "Открытая сеть"
+
+msgctxt "wifi_password"
+msgid "Password"
+msgstr "Пароль"
+
+msgctxt "wifi_password_hidden"
+msgid "Hidden"
+msgstr "Скрыт"
+
+msgctxt "wifi_power"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "wifi_refresh_tooltip"
+msgid "Refresh Networks"
+msgstr "Поиск сетей"
+
+msgctxt "wifi_share_scan"
+msgid "Scan to connect"
+msgstr "Сканируйте, чтобы поделиться"
+
+msgctxt "wifi_share_title"
+msgid "Share Network"
+msgstr "Поделиться сетью"
+
+msgctxt "wifi_speed"
+msgid "Connection Speed"
+msgstr "Скорость подключения"
+
+msgctxt "wifi_title"
+msgid "Wi-Fi Networks"
+msgstr "Сети Wi-Fi"
+
+msgctxt "wifi_upload"
+msgid "Upload"
+msgstr "Загрузка"

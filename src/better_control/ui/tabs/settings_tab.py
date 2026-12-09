@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 
+from typing import Any
+
 import gi
 
 from better_control.core.logger import LogLevel, Logger
-from better_control.core.translations import English, Spanish, Portuguese, French  # type: ignore
+from better_control.core.translations import LANGUAGES, Translation
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GObject  # type: ignore
@@ -20,7 +22,12 @@ class SettingsTab(Gtk.Box):
         'vertical-tabs-icon-only-changed': (GObject.SignalFlags.RUN_LAST, None, (bool,)),
     }
 
-    def __init__(self, logging: Logger, txt: English | Spanish | Portuguese | French):
+    def __init__(
+        self,
+        logging: Logger,
+        txt: Translation,
+        settings: dict[str, Any] | None = None,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.txt = txt
         self.logging = logging
@@ -32,8 +39,9 @@ class SettingsTab(Gtk.Box):
         self.set_hexpand(True)
         self.set_vexpand(True)
 
-        # Load settings
-        self.settings = load_settings(logging)
+        # Share the main window's settings when possible so changing a value
+        # here is not lost when another component saves its own copy.
+        self.settings = settings if settings is not None else load_settings(logging)
 
         # Header with Settings title and icon
         header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
@@ -251,16 +259,9 @@ class SettingsTab(Gtk.Box):
         lang_label.set_halign(Gtk.Align.START)
 
         lang_combo = Gtk.ComboBoxText()
-        lang_combo.append("default", "Default (System)")
-        lang_combo.append("en", "English")
-        lang_combo.append("es", "Español")
-        lang_combo.append("pt", "Português")
-        lang_combo.append("fr", "Français")
-        lang_combo.append("id", "Bahasa Indonesia")
-        lang_combo.append("it", "Italian")
-        lang_combo.append("tr", "Turkish")
-        lang_combo.append("de", "German")
-        lang_combo.append("ru", "Русский")
+        lang_combo.append("default", self.txt.settings_language_default)
+        for code, language_name in LANGUAGES.items():
+            lang_combo.append(code, language_name)
         lang_combo.set_active_id(self.settings.get("language"))
         lang_combo.connect("changed", self.on_language_changed)
 
@@ -270,7 +271,7 @@ class SettingsTab(Gtk.Box):
         lang_box_outer.pack_start(lang_box, False, False, 0)
 
         lang_icon = Gtk.Image.new_from_icon_name("preferences-desktop-locale-symbolic", Gtk.IconSize.MENU)
-        lang_text = Gtk.Label(label="Language")
+        lang_text = Gtk.Label(label=self.txt.settings_language)
         lang_label_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         lang_label_box.pack_start(lang_icon, False, False, 0)
         lang_label_box.pack_start(lang_text, False, False, 0)
@@ -366,10 +367,6 @@ class SettingsTab(Gtk.Box):
         lang = combo.get_active_id()
         self.settings["language"] = lang
         self.logging.log(LogLevel.Info, f"Language changed to {lang}, saving settings")
-
-        if "language" not in self.settings:
-            self.logging.log(LogLevel.Warn, "Language key not in settings, adding it")
-
         save_settings(self.settings, self.logging)
 
         saved_settings = load_settings(self.logging)
@@ -380,11 +377,6 @@ class SettingsTab(Gtk.Box):
             self.logging.log(LogLevel.Info, "Forcing language setting in configuration file")
             saved_settings["language"] = lang
             save_settings(saved_settings, self.logging)
-
-        parent_window = self.get_toplevel()
-        if hasattr(parent_window, 'settings'):
-            parent_window.settings["language"] = lang
-            self.logging.log(LogLevel.Info, f"Updated main window's language setting to {lang}")
 
         dialog = Gtk.MessageDialog(
             transient_for=self.get_toplevel(),

@@ -2,7 +2,7 @@
 
 import gi
 
-from better_control.core.translations import English, Spanish  # type: ignore
+from better_control.core.translations import Translation
 gi.require_version('Gtk', '3.0')
 import threading
 from datetime import datetime
@@ -17,7 +17,7 @@ from better_control.services.battery import (
 
 
 class BatteryTab(Gtk.Box):
-    def __init__(self, logging: Logger, txt: English|Spanish, parent=None):
+    def __init__(self, logging: Logger, txt: Translation, parent=None):
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.txt = txt
         self.logging = logging
@@ -548,7 +548,7 @@ class BatteryTab(Gtk.Box):
         self.refresh_button.set_valign(Gtk.Align.CENTER)
         self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-        self.refresh_label = Gtk.Label(label=getattr(self.txt, "refresh", "Refresh"))
+        self.refresh_label = Gtk.Label(label=self.txt.refresh)
         self.refresh_label.set_margin_start(5)
         self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
         
@@ -561,8 +561,7 @@ class BatteryTab(Gtk.Box):
         self.refresh_btn_box.pack_start(self.refresh_revealer, False, False, 0)
         
         self.refresh_button.add(self.refresh_btn_box)
-        refresh_tooltip = getattr(self.txt, "refresh_tooltip", "Refresh Info")
-        self.refresh_button.set_tooltip_text(refresh_tooltip)
+        self.refresh_button.set_tooltip_text(self.txt.battery_tooltip_refresh)
         self.refresh_button.connect("clicked", self.refresh_battery_info)
         
         # Hover behavior

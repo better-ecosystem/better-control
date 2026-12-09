@@ -4,7 +4,7 @@ import gi  # type: ignore
 import threading
 
 from better_control.core.logger import LogLevel, Logger
-from better_control.core.translations import English, Spanish
+from better_control.core.translations import Translation
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib, Gdk # type: ignore
@@ -26,7 +26,7 @@ from better_control.ui.widgets.bluetooth_device_row import BluetoothDeviceRow
 class BluetoothTab(Gtk.Box):
     """Bluetooth settings tab"""
 
-    def __init__(self, logging: Logger, txt: English|Spanish):
+    def __init__(self, logging: Logger, txt: Translation):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.txt = txt
         self.logging = logging
@@ -92,7 +92,7 @@ class BluetoothTab(Gtk.Box):
         self.refresh_button.set_valign(Gtk.Align.CENTER)
         self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-        self.refresh_label = Gtk.Label(label=getattr(self.txt, "refresh", "Refresh"))
+        self.refresh_label = Gtk.Label(label=self.txt.refresh)
         self.refresh_label.set_margin_start(5)
         self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
         
@@ -105,8 +105,7 @@ class BluetoothTab(Gtk.Box):
         self.refresh_btn_box.pack_start(self.refresh_revealer, False, False, 0)
         
         self.refresh_button.add(self.refresh_btn_box)
-        refresh_tooltip = getattr(self.txt, "refresh_tooltip", "Refresh and Scan for Devices")
-        self.refresh_button.set_tooltip_text(refresh_tooltip)
+        self.refresh_button.set_tooltip_text(self.txt.bluetooth_tooltip_refresh)
         self.refresh_button.connect("clicked", self.on_scan_clicked)
         
         # Hover behavior
@@ -507,7 +506,7 @@ class BluetoothTab(Gtk.Box):
                 self.discovery_check_id = None
             # Restore original button appearance with hover behavior
             button.set_sensitive(True)
-            self.refresh_label.set_label(getattr(self.txt, "refresh", "Refresh"))
+            self.refresh_label.set_label(self.txt.refresh)
             self.refresh_revealer.set_reveal_child(False)
             # Force update the button appearance
             self.refresh_btn_box.queue_draw()

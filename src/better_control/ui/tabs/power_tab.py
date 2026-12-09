@@ -101,7 +101,7 @@ class PowerTab(Gtk.Box):
             # Add title with better styling
             title_label = Gtk.Label()
             title_label.set_markup(
-                f"<span weight='bold' size='x-large'>{getattr(self.txt, 'power_title', 'Power')}</span>"
+                f"<span weight='bold' size='x-large'>{self.txt.power_title}</span>"
             )
             title_label.get_style_context().add_class("header-title")
             title_label.set_halign(Gtk.Align.START)
@@ -112,7 +112,7 @@ class PowerTab(Gtk.Box):
             # Create settings button
             settings_button = Gtk.Button()
             settings_button.set_valign(Gtk.Align.CENTER)
-            settings_button.set_tooltip_text(getattr(self.txt, 'power_tooltip_menu', 'Power Options'))
+            settings_button.set_tooltip_text(self.txt.power_tooltip_menu)
             self.settings_icon = Gtk.Image.new_from_icon_name(
                 "emblem-system-symbolic", Gtk.IconSize.MENU
             )
@@ -133,54 +133,54 @@ class PowerTab(Gtk.Box):
             self.power_options = [
                 {
                     "id": "lock",
-                    "label": getattr(self.txt, 'power_menu_lock', 'Lock'),
+                    "label": self.txt.power_menu_lock,
                     "icon": "system-lock-screen-symbolic",
-                    "tooltip": getattr(self.txt, 'power_menu_tooltip_lock', 'Lock the session'),
+                    "tooltip": self.txt.power_menu_tooltip_lock,
                     "callback": self.on_lock_clicked,
                     "color": "#4A90D9",
                     "default_shortcut": "l"
                 },
                 {
                     "id": "logout",
-                    "label": getattr(self.txt, 'power_menu_logout', 'Logout'),
+                    "label": self.txt.power_menu_logout,
                     "icon": "system-log-out-symbolic",
-                    "tooltip": getattr(self.txt, 'power_menu_tooltip_logout', 'Logout current user'),
+                    "tooltip": self.txt.power_menu_tooltip_logout,
                     "callback": self.on_logout_clicked,
                     "color": "#729FCF",
                     "default_shortcut": "o"
                 },
                 {
                     "id": "suspend",
-                    "label": getattr(self.txt, 'power_menu_suspend', 'Suspend'),
+                    "label": self.txt.power_menu_suspend,
                     "icon": "system-suspend-symbolic",
-                    "tooltip": getattr(self.txt, 'power_menu_tooltip_suspend', 'Suspend the system'),
+                    "tooltip": self.txt.power_menu_tooltip_suspend,
                     "callback": self.on_suspend_clicked,
                     "color": "#8DB67A",
                     "default_shortcut": "s"
                 },
                 {
                     "id": "hibernate",
-                    "label": getattr(self.txt, 'power_menu_hibernate', 'Hibernate'),
+                    "label": self.txt.power_menu_hibernate,
                     "icon": "document-save-symbolic",
-                    "tooltip": getattr(self.txt, 'power_menu_tooltip_hibernate', 'Hibernate the system'),
+                    "tooltip": self.txt.power_menu_tooltip_hibernate,
                     "callback": self.on_hibernate_clicked,
                     "color": "#AD7FA8",
                     "default_shortcut": "h"
                 },
                 {
                     "id": "reboot",
-                    "label": getattr(self.txt, 'power_menu_reboot', 'Reboot'),
+                    "label": self.txt.power_menu_reboot,
                     "icon": "system-reboot-symbolic",
-                    "tooltip": getattr(self.txt, 'power_menu_tooltip_reboot', 'Restart the computer'),
+                    "tooltip": self.txt.power_menu_tooltip_reboot,
                     "callback": self.on_reboot_clicked,
                     "color": "#F8C146",
                     "default_shortcut": "r"
                 },
                 {
                     "id": "shutdown",
-                    "label": getattr(self.txt, 'power_menu_shutdown', 'Shutdown'),
+                    "label": self.txt.power_menu_shutdown,
                     "icon": "system-shutdown-symbolic",
-                    "tooltip": getattr(self.txt, 'power_menu_tooltip_shutdown', 'Power off the computer'),
+                    "tooltip": self.txt.power_menu_tooltip_shutdown,
                     "callback": self.on_shutdown_clicked,
                     "color": "#EF5350",
                     "default_shortcut": "p"
@@ -351,7 +351,7 @@ class PowerTab(Gtk.Box):
 
                 lbl = Gtk.Label()
                 lbl.set_markup(
-                    f"<b>{getattr(self.txt, 'power_menu_show_hide_buttons', 'Show/hide buttons')}</b>"
+                    f"<b>{self.txt.power_menu_show_hide_buttons}</b>"
                 )
                 lbl.set_halign(Gtk.Align.START)
                 tab.pack_start(lbl, False, False, 0)
@@ -361,7 +361,7 @@ class PowerTab(Gtk.Box):
                 # Toggle for keybind visibility
                 keybinds_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
                 keybinds_label = Gtk.Label(
-                    label=getattr(self.txt, 'power_menu_show_keyboard_shortcut', 'Show keyboard shortcut labels')
+                    label=self.txt.power_menu_show_keyboard_shortcut
                 )
                 keybinds_label.set_halign(Gtk.Align.START)
                 keybinds_box.pack_start(keybinds_label, True, True, 0)
@@ -395,7 +395,7 @@ class PowerTab(Gtk.Box):
                     tab.pack_start(container, False, False, 5)
 
                 vis_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic", Gtk.IconSize.MENU)
-                vis_text = Gtk.Label(label=getattr(self.txt, 'power_menu_visibility', 'Visibility'))
+                vis_text = Gtk.Label(label=self.txt.power_menu_visibility)
                 vis_label_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
                 vis_label_box.pack_start(vis_icon, False, False, 0)
                 vis_label_box.pack_start(vis_text, False, False, 0)
@@ -411,7 +411,7 @@ class PowerTab(Gtk.Box):
 
                 lbl = Gtk.Label()
                 lbl.set_markup(
-                    f"<b>{getattr(self.txt, 'power_menu_keyboard_shortcut', 'Keyboard Shortcuts')}</b>"
+                    f"<b>{self.txt.power_menu_keyboard_shortcut}</b>"
                 )
                 lbl.set_halign(Gtk.Align.START)
                 tab.pack_start(lbl, False, False, 0)
@@ -469,7 +469,7 @@ class PowerTab(Gtk.Box):
                 tab.pack_start(shortcuts_scrolled, True, True, 0)
 
                 shortcuts_icon = Gtk.Image.new_from_icon_name("input-keyboard-symbolic", Gtk.IconSize.MENU)
-                shortcuts_text = Gtk.Label(label=getattr(self.txt, 'power_menu_shortcuts_tab_label', 'Shortcuts'))
+                shortcuts_text = Gtk.Label(label=self.txt.power_menu_shortcuts_tab_label)
                 shortcuts_label_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
                 shortcuts_label_box.pack_start(shortcuts_icon, False, False, 0)
                 shortcuts_label_box.pack_start(shortcuts_text, False, False, 0)
@@ -539,7 +539,7 @@ class PowerTab(Gtk.Box):
                 tab.pack_start(scrolled, True, True, 0)
 
                 commands_icon = Gtk.Image.new_from_icon_name("utilities-terminal-symbolic", Gtk.IconSize.MENU)
-                commands_text = Gtk.Label(label=getattr(self.txt, 'power_menu_commands', 'Commands'))
+                commands_text = Gtk.Label(label=self.txt.power_menu_commands)
                 commands_label_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
                 commands_label_box.pack_start(commands_icon, False, False, 0)
                 commands_label_box.pack_start(commands_text, False, False, 0)
@@ -635,7 +635,7 @@ class PowerTab(Gtk.Box):
                 tab.pack_start(scrolled, True, True, 0)
 
                 colors_icon = Gtk.Image.new_from_icon_name("applications-graphics-symbolic", Gtk.IconSize.MENU)
-                colors_text = Gtk.Label(label=getattr(self.txt, 'power_menu_colors', 'Colors'))
+                colors_text = Gtk.Label(label=self.txt.power_menu_colors)
                 colors_label_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
                 colors_label_box.pack_start(colors_icon, False, False, 0)
                 colors_label_box.pack_start(colors_text, False, False, 0)
@@ -663,7 +663,7 @@ class PowerTab(Gtk.Box):
             btn_box.set_halign(Gtk.Align.END)
             btn_box.set_margin_top(10)
 
-            apply_button = Gtk.Button(label=getattr(self.txt, 'power_menu_apply', 'Apply'))
+            apply_button = Gtk.Button(label=self.txt.power_menu_apply)
             apply_button.connect("clicked", self.on_apply_settings)
             btn_box.pack_end(apply_button, False, False, 0)
 
@@ -851,29 +851,25 @@ class PowerTab(Gtk.Box):
 
     def _confirm_action(self, action: str, command: str) -> None:
         labels = {
-            "logout": getattr(self.txt, "power_menu_logout", "Logout"),
-            "reboot": getattr(self.txt, "power_menu_reboot", "Reboot"),
-            "shutdown": getattr(self.txt, "power_menu_shutdown", "Shutdown"),
+            "logout": self.txt.power_menu_logout,
+            "reboot": self.txt.power_menu_reboot,
+            "shutdown": self.txt.power_menu_shutdown,
         }
         action_label = labels.get(action, action)
         dialog = Gtk.MessageDialog(
             message_type=Gtk.MessageType.QUESTION,
             buttons=Gtk.ButtonsType.NONE,
-            text=getattr(self.txt, "power_confirm_title", "Confirm action"),
+            text=self.txt.power_confirm_title,
         )
         dialog.format_secondary_text(
-            getattr(
-                self.txt,
-                "power_confirm_message",
-                "Are you sure you want to {action}?",
-            ).format(action=action_label.lower())
+            self.txt.power_confirm_message.format(action=action_label.lower())
         )
         dialog.add_button(
-            getattr(self.txt, "power_confirm_cancel", "Cancel"),
+            self.txt.power_confirm_cancel,
             Gtk.ResponseType.CANCEL,
         )
         dialog.add_button(
-            getattr(self.txt, "power_confirm_ok", "Confirm"),
+            self.txt.power_confirm_ok,
             Gtk.ResponseType.OK,
         )
         dialog.set_default_response(Gtk.ResponseType.CANCEL)

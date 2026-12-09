@@ -278,7 +278,10 @@ class BetterControl(Gtk.Window):
 
         self._creating_tab = True
         try:
-            tab = tab_class(self.logging, self.txt)
+            if tab_name == "Display":
+                tab = tab_class(self.logging, self.txt, self.settings)
+            else:
+                tab = tab_class(self.logging, self.txt)
             if tab_name == "Power":
                 tab.minimal_mode = self.minimal_mode
                 tab.is_visible = self.minimal_mode
@@ -507,7 +510,7 @@ class BetterControl(Gtk.Window):
             dialog.set_size_request(600, 540)
             dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
             # Create a fresh instance of the settings tab to use in the dialog
-            settings_tab = SettingsTab(self.logging, self.txt)
+            settings_tab = SettingsTab(self.logging, self.txt, self.settings)
             settings_tab.connect(
                 "tab-visibility-changed", self.on_tab_visibility_changed
             )

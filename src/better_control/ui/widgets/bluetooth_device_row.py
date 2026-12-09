@@ -2,14 +2,14 @@
 
 import gi
 
-from better_control.core.translations import English, Spanish # type: ignore
+from better_control.core.translations import Translation
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Pango", "1.0")
 from gi.repository import GLib, Gtk, Pango # type: ignore
 
 class BluetoothDeviceRow(Gtk.ListBoxRow):
-    def __init__(self, device, txt:English|Spanish):
+    def __init__(self, device, txt: Translation):
         super().__init__()
         self.txt = txt
         self.set_margin_top(5)

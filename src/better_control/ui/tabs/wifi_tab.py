@@ -87,7 +87,7 @@ class WiFiTab(Gtk.Box):
 
         # Add title
         wifi_label = Gtk.Label()
-        wifi_title = getattr(self.txt, "wifi_title", "WiFi")
+        wifi_title = self.txt.wifi_title
         wifi_label.set_markup(f"<span weight='bold' size='large'>{wifi_title}</span>")
         wifi_label.set_halign(Gtk.Align.START)
         title_box.pack_start(wifi_label, False, False, 0)
@@ -99,7 +99,7 @@ class WiFiTab(Gtk.Box):
         self.refresh_button.set_valign(Gtk.Align.CENTER)
         self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-        self.refresh_label = Gtk.Label(label=getattr(self.txt, "refresh", "Refresh"))
+        self.refresh_label = Gtk.Label(label=self.txt.refresh)
         self.refresh_label.set_margin_start(5)
         self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
         
@@ -112,7 +112,7 @@ class WiFiTab(Gtk.Box):
         self.refresh_btn_box.pack_start(self.refresh_revealer, False, False, 0)
         
         self.refresh_button.add(self.refresh_btn_box)
-        refresh_tooltip = getattr(self.txt, "wifi_refresh_tooltip", "Refresh WiFi List")
+        refresh_tooltip = self.txt.wifi_refresh_tooltip
         self.refresh_button.set_tooltip_text(refresh_tooltip)
         self.refresh_button.connect("clicked", self.on_refresh_clicked)
         
@@ -143,7 +143,7 @@ class WiFiTab(Gtk.Box):
 
         # WiFi power switch
         power_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
-        wifi_power_text = getattr(self.txt, "wifi_power", "WiFi Power")
+        wifi_power_text = self.txt.wifi_power
         power_label = Gtk.Label(label=wifi_power_text)
         power_label.set_markup(f"<b>{wifi_power_text}</b>")
         power_label.set_halign(Gtk.Align.START)
@@ -209,14 +209,14 @@ class WiFiTab(Gtk.Box):
         speed_box.set_margin_top(10)
         speed_box.set_margin_bottom(5)
         speed_label = Gtk.Label()
-        wifi_speed_text = getattr(self.txt, "wifi_speed", "WiFi Speed")
+        wifi_speed_text = self.txt.wifi_speed
         speed_label.set_markup(f"<b>{wifi_speed_text}</b>")
         speed_label.set_halign(Gtk.Align.START)
         speed_box.pack_start(speed_label, True, True, 0)
         content_box.pack_start(speed_box, False, True, 0)
         speed_values_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=20)
-        wifi_upload_text = getattr(self.txt, "wifi_upload", "Upload")
-        wifi_download_text = getattr(self.txt, "wifi_download", "Download")
+        wifi_upload_text = self.txt.wifi_upload
+        wifi_download_text = self.txt.wifi_download
         self.upload_label = Gtk.Label(label=f"{wifi_upload_text}: 0 Mbps")
         self.upload_label.set_halign(Gtk.Align.START)
         self.download_label = Gtk.Label(label=f"{wifi_download_text}: 0 Mbps")
@@ -231,7 +231,7 @@ class WiFiTab(Gtk.Box):
 
         # Network list section
         networks_label = Gtk.Label()
-        wifi_available_text = getattr(self.txt, "wifi_available", "Available Networks")
+        wifi_available_text = self.txt.wifi_available
         networks_label.set_markup(f"<b>{wifi_available_text}</b>")
         networks_label.set_halign(Gtk.Align.START)
         networks_label.set_margin_top(15)
@@ -252,17 +252,17 @@ class WiFiTab(Gtk.Box):
         # Action buttons - moved outside of the scrollable area
         action_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         action_box.set_margin_top(10)
-        connect_text = getattr(self.txt, "connect", "Connect")
+        connect_text = self.txt.connect
         connect_button = Gtk.Button(label=connect_text)
         connect_button.connect("clicked", self.on_connect_clicked)
         action_box.pack_start(connect_button, True, True, 0)
 
-        disconnect_text = getattr(self.txt, "disconnect", "Disconnect")
+        disconnect_text = self.txt.disconnect
         disconnect_button = Gtk.Button(label=disconnect_text)
         disconnect_button.connect("clicked", self.on_disconnect_clicked)
         action_box.pack_start(disconnect_button, True, True, 0)
 
-        wifi_forget_text = getattr(self.txt, "wifi_forget", "Forget")
+        wifi_forget_text = self.txt.wifi_forget
         forget_button = Gtk.Button(label=wifi_forget_text)
         forget_button.connect("clicked", self.on_forget_clicked)
         action_box.pack_start(forget_button, True, True, 0)
@@ -617,7 +617,7 @@ class WiFiTab(Gtk.Box):
 
     def _add_connected_qr_widgets(self, container_box):
         connected_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic", Gtk.IconSize.MENU)
-        connected_text = getattr(self.txt, "connected", "Connected")
+        connected_text = self.txt.connected
         connected_label = Gtk.Label(label=connected_text)
         connected_label.get_style_context().add_class("dim-label")
         connected_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
@@ -697,7 +697,7 @@ class WiFiTab(Gtk.Box):
         spinner.start()
         box.pack_start(spinner, False, False, 0)
 
-        loading_networks_text = getattr(self.txt, "wifi_loading_networks", "Loading networks...")
+        loading_networks_text = self.txt.wifi_loading_networks
         label = Gtk.Label(label=loading_networks_text)
         label.set_halign(Gtk.Align.START)
         box.pack_start(label, True, True, 0)
@@ -737,8 +737,8 @@ class WiFiTab(Gtk.Box):
         if not self.tab_visible or self._destroyed:
             return False
 
-        download_text = getattr(self.txt, "wifi_download", "Download")
-        upload_text = getattr(self.txt, "wifi_upload", "Upload")
+        download_text = self.txt.wifi_download
+        upload_text = self.txt.wifi_upload
 
         # Check if WiFi is supported
         if not speed.get("wifi_supported"):
@@ -1109,7 +1109,7 @@ class WiFiTab(Gtk.Box):
                     )
 
                     # use hardcoded fallback title text to avoid missing translation attribute diagnostics
-                    dialog_title = getattr(self.txt, "wifi_share_title", "Share WiFi")
+                    dialog_title = self.txt.wifi_share_title
 
                     qr_dialog = Gtk.Dialog(
                         title=dialog_title,
@@ -1145,7 +1145,7 @@ class WiFiTab(Gtk.Box):
                     top_box.pack_start(qr_button, False, False, 0)
 
                     # fallback for wifi_share_scan
-                    scan_text = getattr(self.txt, "wifi_share_scan", "Scan this QR code to join")
+                    scan_text = self.txt.wifi_share_scan
                     scan_label = Gtk.Label(label=scan_text)
                     scan_label.get_style_context().add_class("scan_label")
                     top_box.pack_start(scan_label, False, False, 0)
@@ -1176,7 +1176,7 @@ class WiFiTab(Gtk.Box):
                     ssid_box.set_size_request(320, 50)
                     ssid_box.get_style_context().add_class("ssid-box")
 
-                    ssid_label_text = getattr(self.txt, "wifi_network_name", "Network name")
+                    ssid_label_text = self.txt.wifi_network_name
                     ssid_label = Gtk.Label(label=ssid_label_text)
                     ssid_label.get_style_context().add_class("dimmed-label")
                     ssid_label.set_markup(f"<b>{ssid_label_text}</b>")
@@ -1193,7 +1193,7 @@ class WiFiTab(Gtk.Box):
                     security_box.set_size_request(320, 50)
                     security_box.get_style_context().add_class("secrity-box")
 
-                    wifi_password_text = getattr(self.txt, "wifi_password", "Password")
+                    wifi_password_text = self.txt.wifi_password
                     security_label = Gtk.Label(label=wifi_password_text)
                     security_label.get_style_context().add_class("dimmed-label")
                     security_label.set_markup(f"<b>{wifi_password_text}</b>")
@@ -1203,9 +1203,9 @@ class WiFiTab(Gtk.Box):
                     passwd = Gtk.Label(
                         label=password
                         or (
-                            getattr(self.txt, "wifi_open_network", "Open network")
+                            self.txt.wifi_open_network
                             if current_network["security"].lower() in ("", "none", "--")
-                            else getattr(self.txt, "wifi_password_hidden", "Hidden")
+                            else self.txt.wifi_password_hidden
                         )
                     )
                     passwd.get_style_context().add_class("dimmed-label")

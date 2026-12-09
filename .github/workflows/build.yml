@@ -24,3 +24,9 @@ jobs:
               run: |
                 source .venv/bin/activate
                 python -m py_compile src/better_control.py
+                python -m compileall -q src
+
+            - name: Check translations
+              run: |
+                source .venv/bin/activate
+                python scripts/update_translations.py check
