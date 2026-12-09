@@ -495,6 +495,7 @@ class BetterControl(Gtk.Window):
         self.settings_icon.get_style_context().add_class("rotate-gear-active")
         self.settings_icon.get_style_context().remove_class("rotate-gear")
 
+        dialog = None
         try:
             dialog = Gtk.Dialog(
                 title=self.txt.settings_title,
@@ -530,14 +531,16 @@ class BetterControl(Gtk.Window):
             if response == Gtk.ResponseType.CLOSE:
                 self.logging.log(LogLevel.Info, "Settings dialog closed")
 
-            # Clean up the dialog
-            dialog.destroy()
-            self.settings_icon.get_style_context().remove_class("rotate-gear-active")
-            self.settings_icon.get_style_context().add_class("rotate-gear")
-
         except Exception as e:
             self.logging.log(LogLevel.Error, f"Error in toggle_settings_panel: {e}")
             traceback.print_exc()
+        finally:
+            # The gear must return to its idle state even if the dialog fails
+            # to open, otherwise every later click looks active.
+            self.settings_icon.get_style_context().remove_class("rotate-gear-active")
+            self.settings_icon.get_style_context().add_class("rotate-gear")
+            if dialog is not None:
+                dialog.destroy()
 
     def on_tab_visibility_changed(self, widget, tab_name, visible):
         self.settings.setdefault("visibility", {})[tab_name] = visible

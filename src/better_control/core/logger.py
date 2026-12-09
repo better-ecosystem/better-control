@@ -34,6 +34,14 @@ _LABELS = {
     LogLevel.Warn: "[WARNING]:",
 }
 
+# Numeric --log values are verbosity levels: 0 prints everything and 3 only
+# prints errors.
+_LOG_VERBOSITY_THRESHOLD = {
+    LogLevel.Debug: 1,
+    LogLevel.Info: 2,
+    LogLevel.Warn: 3,
+}
+
 _REDACTION_PATTERNS = [
     (r"(Connecting to WiFi network: )([^\s]+)", r"\1[REDACTED-WIFI]"),
     (r"(Connected to )([^\s]+)( using saved connection)", r"\1[REDACTED-WIFI]\3"),
@@ -120,29 +128,38 @@ class Logger:
             print(text, file=stream, flush=True)
 
     def log(self, log_level: LogLevel, message: str) -> None:
-        message = self._redact(str(message))
-        label = _COLORS[log_level] if self.color else _LABELS[log_level]
-        now = datetime.datetime.now()
-        formatted = f"{now:%H:%M:%S}.{now.microsecond // 1000:03d} {label} {message}"
-        self.last_log_msg = formatted
+        # Drop messages as early as possible: formatting every debug line is
+        # pointless when no log output is enabled (the default).
+        if log_level is not LogLevel.Error:
+            if not self.should_log:
+                return
+            if (
+                self.log_file is None
+                and self.log_level >= _LOG_VERBOSITY_THRESHOLD[log_level]
+            ):
+                return
 
-        if log_level is not LogLevel.Error and not self.should_log:
-            return
+        message = self._redact(str(message))
+        now = datetime.datetime.now()
+        timestamp = f"{now:%H:%M:%S}.{now.microsecond // 1000:03d}"
+        plain = f"{timestamp} {_LABELS[log_level]} {message}"
+        self.last_log_msg = plain
 
         if self.log_file is not None:
+            # Keep escape codes out of log files; only the echoed terminal
+            # output should be colored.
             with self._lock:
-                self.log_file.write(formatted + "\n")
+                self.log_file.write(plain + "\n")
                 self.log_file.flush()
-            self._write(formatted, sys.stderr)
+            label = _COLORS[log_level] if self.color else _LABELS[log_level]
+            self._write(f"{timestamp} {label} {message}", sys.stderr)
             return
 
-        threshold = {
-            LogLevel.Debug: 1,
-            LogLevel.Info: 2,
-            LogLevel.Warn: 3,
-        }.get(log_level)
-        if threshold is None or self.log_level < threshold:
-            self._write(formatted, sys.stdout)
+        if self.color:
+            formatted = f"{timestamp} {_COLORS[log_level]} {message}"
+        else:
+            formatted = plain
+        self._write(formatted, sys.stdout)
 
     def get_last_log_msg(self) -> str:
         return self.last_log_msg

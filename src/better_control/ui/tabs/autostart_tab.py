@@ -27,7 +27,9 @@ class AutostartTab(Gtk.Box):
                 self.update_interval = 100  # in ms
                 self.is_visible = False
                 self._refresh_running = False
+                self._refresh_pending = False
                 self._refresh_timer = None
+                self._destroyed = False
 
                 # Set margins to match other tabs
                 self.set_margin_start(15)
@@ -82,7 +84,7 @@ class AutostartTab(Gtk.Box):
                 self.refresh_button.set_valign(Gtk.Align.CENTER)
                 self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
                 self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-                self.refresh_label = Gtk.Label(label="Refresh")
+                self.refresh_label = Gtk.Label(label=getattr(self.txt, "refresh", "Refresh"))
                 self.refresh_label.set_margin_start(5)
                 self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
                 
@@ -194,12 +196,24 @@ class AutostartTab(Gtk.Box):
                 
                 self.connect('key-press-event', self.on_key_press)
 
-                self._refresh_timer = GLib.timeout_add(4000, self.check_external_changes)
                 self.connect("realize", self.on_realize)
+                self.connect("map", self.on_map)
+                self.connect("unmap", self.on_unmap)
                 self.connect("destroy", self.on_destroy)
 
     def on_realize(self, widget):
         GLib.idle_add(self.refresh_list)
+
+    def on_map(self, widget):
+        self.is_visible = True
+        if self._refresh_timer is None:
+            self._refresh_timer = GLib.timeout_add_seconds(4, self.check_external_changes)
+
+    def on_unmap(self, widget):
+        self.is_visible = False
+        if self._refresh_timer is not None:
+            GLib.source_remove(self._refresh_timer)
+            self._refresh_timer = None
 
     # keybinds for autostart tab
     def on_key_press(self, widget, event):
@@ -225,26 +239,50 @@ class AutostartTab(Gtk.Box):
 
     def refresh_list(self, widget=None):
         if self._refresh_running:
+            self._refresh_pending = True
             return
         self._refresh_running = True
         include_system = self.toggle1_switch.get_active()
 
         def populate() -> None:
-            apps = discover_startup_apps(
-                include_system=include_system,
-                include_hidden=True,
-                logger=self.logging,
-            )
+            try:
+                apps = discover_startup_apps(
+                    include_system=include_system,
+                    include_hidden=True,
+                    logger=self.logging,
+                )
+            except Exception as error:
+                GLib.idle_add(self._finish_refresh_error, error)
+                return
             GLib.idle_add(self._render_apps, apps)
 
         threading.Thread(target=populate, daemon=True).start()
 
-    def _render_apps(self, apps):
-        self.startup_apps = apps
-        self.clear_list()
-        for app_name, app in apps.items():
-            self.add_app_to_list(app_name, app)
+    def _finish_refresh_error(self, error):
+        if self._destroyed:
+            return False
         self._refresh_running = False
+        self.logging.log(LogLevel.Error, f"Failed refreshing autostart apps: {error}")
+        if self._refresh_pending:
+            self._refresh_pending = False
+            self.refresh_list()
+        return False
+
+    def _render_apps(self, apps):
+        if self._destroyed:
+            return False
+        self.startup_apps = apps
+        try:
+            self.clear_list()
+            for app_name, app in apps.items():
+                self.add_app_to_list(app_name, app)
+        except Exception as error:
+            self.logging.log(LogLevel.Error, f"Failed rendering autostart apps: {error}")
+        finally:
+            self._refresh_running = False
+            if self._refresh_pending:
+                self._refresh_pending = False
+                self.refresh_list()
         return False
 
     def clear_list(self):
@@ -271,14 +309,10 @@ class AutostartTab(Gtk.Box):
         status_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
 
         # Try to get application icon if available
-        app_icon = Gtk.Image.new_from_icon_name(
-            app.name.lower(), Gtk.IconSize.LARGE_TOOLBAR
-        )
-        # Fallback to generic icon
-        if not app_icon.get_pixbuf():
-            app_icon = Gtk.Image.new_from_icon_name(
-                "application-x-executable", Gtk.IconSize.LARGE_TOOLBAR
-            )
+        icon_name = app.name.lower()
+        if not Gtk.IconTheme.get_default().has_icon(icon_name):
+            icon_name = "application-x-executable"
+        app_icon = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR)
         app_icon.get_style_context().add_class("app-icon")
         status_box.pack_start(app_icon, False, False, 0)
 
@@ -342,6 +376,7 @@ class AutostartTab(Gtk.Box):
             self.refresh_list()
 
     def on_destroy(self, widget):
+        self._destroyed = True
         if self._refresh_timer is not None:
             GLib.source_remove(self._refresh_timer)
             self._refresh_timer = None
@@ -352,14 +387,35 @@ class AutostartTab(Gtk.Box):
 
     def check_external_changes(self):
         """Check for external changes and update the UI"""
-        current_apps = self.get_startup_apps()
+        if not self.is_visible or self._refresh_running:
+            return True
 
-        # check if there's any difference between current and stored apps
-        if self.has_changes(current_apps, self.startup_apps):
+        self._refresh_running = True
+
+        def worker():
+            try:
+                current_apps = self.get_startup_apps()
+                changed = self.has_changes(current_apps, self.startup_apps)
+                error = None
+            except Exception as e:
+                changed = False
+                error = e
+            GLib.idle_add(self._apply_external_check, changed, error)
+
+        threading.Thread(target=worker, daemon=True).start()
+        return True
+
+    def _apply_external_check(self, changed: bool, error) -> bool:
+        if self._destroyed:
+            return False
+        self._refresh_running = False
+        if error is not None:
+            self.logging.log(LogLevel.Error, f"Failed checking autostart changes: {error}")
+            return False
+        if changed:
             self.logging.log(LogLevel.Info, "Detected external changes in autostart apps, updating UI")
             self.refresh_list()
-
-        return True
+        return False
 
     def has_changes(self, new_apps, old_apps):
         """Check if there are differences between two app dictionaries"""

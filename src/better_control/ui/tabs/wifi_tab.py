@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import traceback
+import time
 import gi # type: ignore
 import threading
 from better_control.core.logger import LogLevel, Logger
@@ -48,8 +49,14 @@ class WiFiTab(Gtk.Box):
 
         # Track tab visibility status
         self.tab_visible = False
+        self._scan_running = False
+        self._scan_pending = False
+        self._speed_update_running = False
+        self._speed_measured_at = None
+        self._destroyed = False
 
-        if not wifi_supported:
+        self.wifi_available = wifi_supported()
+        if not self.wifi_available:
             self.logging.log(LogLevel.Warn, "WiFi is not supported on this machine")
 
         # Create header box with title and refresh button
@@ -92,7 +99,7 @@ class WiFiTab(Gtk.Box):
         self.refresh_button.set_valign(Gtk.Align.CENTER)
         self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-        self.refresh_label = Gtk.Label(label="Refresh")
+        self.refresh_label = Gtk.Label(label=getattr(self.txt, "refresh", "Refresh"))
         self.refresh_label.set_margin_start(5)
         self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
         
@@ -115,7 +122,7 @@ class WiFiTab(Gtk.Box):
         self.refresh_button.connect("leave-notify-event", self.on_refresh_leave)
 
         # Disable refresh button if WiFi is not supported
-        if not wifi_supported:
+        if not self.wifi_available:
             self.refresh_button.set_sensitive(False)
 
         header_box.pack_end(self.refresh_button, False, False, 0)
@@ -142,9 +149,13 @@ class WiFiTab(Gtk.Box):
         power_label.set_halign(Gtk.Align.START)
         self.power_switch = Gtk.Switch()
 
-        if wifi_supported:
-            self.power_switch.set_active(get_wifi_status(self.logging))
-            self.power_switch.connect("notify::active", self.on_power_switched)
+        self._power_state = False
+        if self.wifi_available:
+            self._power_state = get_wifi_status(self.logging)
+            self.power_switch.set_active(self._power_state)
+            self._power_handler_id = self.power_switch.connect(
+                "notify::active", self.on_power_switched
+            )
         else:
             self.power_switch.set_sensitive(False)
 
@@ -274,6 +285,13 @@ class WiFiTab(Gtk.Box):
         # Connect signals for tab visibility tracking
         self.connect("map", self.on_tab_shown)
         self.connect("unmap", self.on_tab_hidden)
+        self.connect("destroy", self.on_destroy)
+
+    def on_destroy(self, widget):
+        self._destroyed = True
+        if self.network_speed_timer_id is not None:
+            GLib.source_remove(self.network_speed_timer_id)
+            self.network_speed_timer_id = None
 
     def load_network_details_async(self):
         """Starts a background thread to fetch and update network details."""
@@ -355,15 +373,11 @@ class WiFiTab(Gtk.Box):
         
         if keyval in (114, 82):
             if self.power_switch.get_active():
-                #  check if wifi is already loading or not
-                for child in self.networks_box.get_children():
-                    box = child.get_child()
-                    if isinstance(box.get_children()[0], Gtk.Spinner):
-                        self.logging.log(LogLevel.Info, "Already refreshing wifi, skipping")
-                        return True
-                    
-                self.logging.log(LogLevel.Info, "Refreshing wifi networks via keybind")
-                self.load_networks()
+                if self._scan_running:
+                    self.logging.log(LogLevel.Info, "Already refreshing wifi, skipping")
+                else:
+                    self.logging.log(LogLevel.Info, "Refreshing wifi networks via keybind")
+                    self.update_network_list()
                 return True
             else:
                 self.logging.log(LogLevel.Info, "Unable to refresh, wifi is disabled")
@@ -408,37 +422,7 @@ class WiFiTab(Gtk.Box):
 
     def load_networks(self):
         """Load WiFi networks list - to be called after all tabs are loaded"""
-        self.logging.log(LogLevel.Info, "Loading WiFi networks after tabs initialization")
-
-        # Only load networks if the tab is visible
-        if not self.tab_visible:
-            self.logging.log(LogLevel.Info, "WiFi tab not visible, skipping initial network loading")
-            return
-
-        # Add a loading indicator
-        row = Gtk.ListBoxRow()
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        box.set_margin_start(10)
-        box.set_margin_end(10)
-        box.set_margin_top(10)
-        box.set_margin_bottom(10)
-
-        spinner = Gtk.Spinner()
-        spinner.start()
-        box.pack_start(spinner, False, False, 0)
-
-        label = Gtk.Label(label="Loading networks...")
-        label.set_halign(Gtk.Align.START)
-        box.pack_start(label, True, True, 0)
-
-        row.add(box)
-        self.networks_box.add(row)
-        self.networks_box.show_all()
-
-        # Start network scan in background thread
-        thread = threading.Thread(target=self._load_networks_thread)
-        thread.daemon = True
-        thread.start()
+        self.update_network_list()
 
     def _load_networks_thread(self):
         """Background thread to load WiFi networks"""
@@ -455,10 +439,16 @@ class WiFiTab(Gtk.Box):
 
     def _update_networks_in_ui(self, networks):
         """Update UI with networks (called in main thread)"""
+        if self._destroyed:
+            return False
         try:
             # Clear existing networks
             for child in self.networks_box.get_children():
                 self.networks_box.remove(child)
+
+            if not self._power_state:
+                self._show_no_networks_info()
+                return False
 
             if not networks:
                 self._show_no_networks_info()
@@ -473,11 +463,24 @@ class WiFiTab(Gtk.Box):
 
         except Exception as e:
             self.logging.log(LogLevel.Error, f"Failed updating networks in UI: {e}")
-            self._show_network_error(str(e))
+            self._show_network_error(str(e), finish_scan=False)
+        finally:
+            self._finish_scan()
 
         return False  # required for GLib.idle_add
 
+    def _finish_scan(self):
+        """Mark the current scan as done and run a queued refresh if any."""
+        if not self._scan_running or self._destroyed:
+            return
+        self._scan_running = False
+        if self._scan_pending and self.tab_visible:
+            self._scan_pending = False
+            self.update_network_list()
+
     def _show_no_networks_info(self):
+        if self._destroyed:
+            return
         row = Gtk.ListBoxRow()
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         box.set_margin_start(10)
@@ -485,7 +488,7 @@ class WiFiTab(Gtk.Box):
         box.set_margin_top(10)
         box.set_margin_bottom(10)
 
-        if not wifi_supported():
+        if not self.wifi_available:
             error_icon = Gtk.Image.new_from_icon_name("dialog-error-symbolic", Gtk.IconSize.MENU)
             box.pack_start(error_icon, False, False, 0)
             label = Gtk.Label(label="WiFi is not supported on this machine")
@@ -545,6 +548,8 @@ class WiFiTab(Gtk.Box):
             box.pack_end(lock_icon, False, False, 0)
 
         row.add(box)
+        row.ssid = network["ssid"]
+        row.security = network.get("security", "")
         self.networks_box.add(row)
 
         def add_animation_with_delay(row_widget, index):
@@ -628,8 +633,10 @@ class WiFiTab(Gtk.Box):
         qr_button.set_image(qr_icon)
         container_box.pack_start(qr_button, False, False, 0)
 
-    def _show_network_error(self, error_message):
+    def _show_network_error(self, error_message, finish_scan=True):
         """Show an error message in the networks list"""
+        if self._destroyed:
+            return False
         # Clear existing networks
         for child in self.networks_box.get_children():
             self.networks_box.remove(child)
@@ -652,16 +659,27 @@ class WiFiTab(Gtk.Box):
         self.networks_box.add(row)
         self.networks_box.show_all()
 
+        if finish_scan:
+            self._finish_scan()
+
         return False  # Required for GLib.idle_add
 
     def update_network_list(self):
         """Update the list of WiFi networks"""
+        if self._destroyed:
+            return
         self.logging.log(LogLevel.Info, "Refreshing WiFi networks list")
 
         # Don't refresh if tab is not visible
         if not self.tab_visible:
             self.logging.log(LogLevel.Info, "WiFi tab not visible, skipping network refresh")
             return
+
+        if self._scan_running:
+            self._scan_pending = True
+            self.logging.log(LogLevel.Debug, "WiFi scan already running, queueing refresh")
+            return
+        self._scan_running = True
 
         # Clear existing networks
         for child in self.networks_box.get_children():
@@ -694,48 +712,106 @@ class WiFiTab(Gtk.Box):
         thread.start()
 
     def update_network_speed(self):
-        """Update network speed display"""
-        speed = get_network_speed(self.logging)
+        """Update network speed display without blocking the GTK thread."""
+        if not self.tab_visible:
+            self.network_speed_timer_id = None
+            return False
+        if self._speed_update_running:
+            return True
+        self._speed_update_running = True
+
+        def worker():
+            try:
+                speed = get_network_speed(self.logging)
+            except Exception as e:
+                self.logging.log(LogLevel.Error, f"Failed reading network speed: {e}")
+                speed = {"rx_bytes": 0, "tx_bytes": 0, "wifi_supported": False}
+            GLib.idle_add(self._apply_network_speed, speed)
+
+        threading.Thread(target=worker, daemon=True).start()
+        return True
+
+    def _apply_network_speed(self, speed):
+        """Apply a speed sample fetched on a worker thread."""
+        self._speed_update_running = False
+        if not self.tab_visible or self._destroyed:
+            return False
+
+        download_text = getattr(self.txt, "wifi_download", "Download")
+        upload_text = getattr(self.txt, "wifi_upload", "Upload")
 
         # Check if WiFi is supported
-        if "wifi_supported" in speed and not speed["wifi_supported"]:
-            self.download_label.set_text("Download: N/A")
-            self.upload_label.set_text("Upload: N/A")
-            return True  # Continue the timer
+        if not speed.get("wifi_supported"):
+            self.download_label.set_text(f"{download_text}: N/A")
+            self.upload_label.set_text(f"{upload_text}: N/A")
+            self.prev_rx_bytes = 0
+            self.prev_tx_bytes = 0
+            self._speed_measured_at = None
+            return False
 
         rx_bytes = speed["rx_bytes"]
         tx_bytes = speed["tx_bytes"]
+        now = time.monotonic()
 
-        if self.prev_rx_bytes > 0 and self.prev_tx_bytes > 0:
-            rx_speed = ((rx_bytes - self.prev_rx_bytes) * 8) / (1024 * 1024) 
-            tx_speed = ((tx_bytes - self.prev_tx_bytes) * 8) / (1024 * 1024)  
-            self.download_label.set_text(f"Download: {rx_speed:.1f} Mbps")
-            self.upload_label.set_text(f"Upload: {tx_speed:.1f} Mbps")
-            while Gtk.events_pending():
-                Gtk.main_iteration()
+        # Measure against the real elapsed time; GLib timers can be delayed,
+        # which would otherwise inflate the displayed rate.
+        if self._speed_measured_at is not None:
+            elapsed = now - self._speed_measured_at
+            if elapsed > 0:
+                rx_speed = max(0.0, (rx_bytes - self.prev_rx_bytes) * 8 / (1024 * 1024) / elapsed)
+                tx_speed = max(0.0, (tx_bytes - self.prev_tx_bytes) * 8 / (1024 * 1024) / elapsed)
+                self.download_label.set_text(f"{download_text}: {rx_speed:.1f} Mbps")
+                self.upload_label.set_text(f"{upload_text}: {tx_speed:.1f} Mbps")
 
         self.prev_rx_bytes = rx_bytes
         self.prev_tx_bytes = tx_bytes
-
-        return True  
+        self._speed_measured_at = now
+        return False
 
     def on_power_switched(self, switch, gparam):
         """Handle WiFi power switch toggle"""
         state = switch.get_active()
+        if state == self._power_state:
+            return
         self.logging.log(LogLevel.Info, f"Setting WiFi power: {'ON' if state else 'OFF'}")
+
         # Run power toggle in a background thread to avoid UI freezing
         def power_toggle_thread():
             try:
-                set_wifi_power(state, self.logging)
-                if state and self.tab_visible:
-                    # Only refresh network list if tab is visible
-                    GLib.idle_add(self.update_network_list)
+                success = set_wifi_power(state, self.logging)
+                error = None
             except Exception as e:
-                self.logging.log(LogLevel.Error, f"Failed setting WiFi power: {e}")
-        # Start thread
-        thread = threading.Thread(target=power_toggle_thread)
-        thread.daemon = True
+                success = False
+                error = e
+            GLib.idle_add(self._finish_power_switch, state, success, error)
+
+        thread = threading.Thread(target=power_toggle_thread, daemon=True)
         thread.start()
+
+    def _finish_power_switch(self, state, success, error):
+        if self._destroyed:
+            return False
+        if error is not None:
+            self.logging.log(LogLevel.Error, f"Failed setting WiFi power: {error}")
+        if not success:
+            self.logging.log(LogLevel.Error, "Could not change WiFi power state")
+            self.power_switch.handler_block(self._power_handler_id)
+            try:
+                self.power_switch.set_active(self._power_state)
+            finally:
+                self.power_switch.handler_unblock(self._power_handler_id)
+            return False
+
+        self._power_state = state
+        if state:
+            if self.tab_visible:
+                self.update_network_list()
+        else:
+            self._scan_pending = False
+            for child in self.networks_box.get_children():
+                self.networks_box.remove(child)
+            self._show_no_networks_info()
+        return False
 
     def on_refresh_enter(self, widget, event):
         alloc = widget.get_allocation()
@@ -756,22 +832,21 @@ class WiFiTab(Gtk.Box):
         self.logging.log(LogLevel.Info, "Manual refresh of WiFi networks requested")
         self.update_network_list()
 
-    def on_connect_clicked(self, button):
-        """Handle connect button click"""
+    def _get_selected_ssid(self):
+        """Return the selected row and its SSID, or (None, None)."""
         row = self.networks_box.get_selected_row()
         if row is None:
+            return None, None
+        return row, getattr(row, "ssid", None)
+
+    def on_connect_clicked(self, button):
+        """Handle connect button click"""
+        row, ssid = self._get_selected_ssid()
+        if row is None or not ssid:
             return
 
-        box = row.get_child()
-        info_box = box.get_children()[1]
-        name_label = info_box.get_children()[0]
-        ssid = name_label.get_text()
-        # If network name is formatted with markup, strip the markup
-        if not ssid:
-            ssid = name_label.get_label()
-            ssid = ssid.replace("<b>", "").replace("</b>", "")
-
         self.logging.log(LogLevel.Info, f"Connecting to WiFi network: {ssid}")
+        requires_password = getattr(row, "security", "").lower() not in ("", "none", "--")
 
         # Show connecting indicator in list
         for child in self.networks_box.get_children():
@@ -805,12 +880,8 @@ class WiFiTab(Gtk.Box):
                     GLib.idle_add(self.update_network_list)
                     return
 
-                # If that fails, check if network requires password
-                networks = get_wifi_networks(self.logging)
-                network = next((n for n in networks if n["ssid"] == ssid), None)
-
-                if network and network["security"].lower() != "none":
-                    # Network requires password and saved credentials failed, show password dialog
+                # If that fails and the network is secured, ask for a password.
+                if requires_password:
                     GLib.idle_add(self._show_password_dialog, ssid)
                 else:
                     # Failed to connect but no password needed, just refresh UI
@@ -823,11 +894,9 @@ class WiFiTab(Gtk.Box):
         thread.daemon = True
         thread.start()
 
-    def _show_password_dialog(self, ssid):
+    def _show_password_dialog(self, ssid, requires_password=True):
         """Show password dialog for secured networks"""
-        networks = get_wifi_networks(self.logging)
-        network = next((n for n in networks if n["ssid"] == ssid), None)
-        if network and network["security"].lower() != "none":
+        if requires_password:
             dialog = Gtk.Dialog(
                 title=f"Connect to {ssid}",
                 parent=self.get_toplevel(),
@@ -902,18 +971,9 @@ class WiFiTab(Gtk.Box):
 
     def on_disconnect_clicked(self, button):
         """Handle disconnect button click"""
-        row = self.networks_box.get_selected_row()
-        if row is None:
+        row, ssid = self._get_selected_ssid()
+        if row is None or not ssid:
             return
-
-        box = row.get_child()
-        info_box = box.get_children()[1]
-        name_label = info_box.get_children()[0]
-        ssid = name_label.get_text()
-        # If network name is formatted with markup, strip the markup
-        if not ssid:
-            ssid = name_label.get_label()
-            ssid = ssid.replace("<b>", "").replace("</b>", "")
 
         self.logging.log(LogLevel.Info, f"Disconnecting from WiFi network: {ssid}")
 
@@ -948,18 +1008,9 @@ class WiFiTab(Gtk.Box):
 
     def on_forget_clicked(self, button):
         """Handle forget button click"""
-        row = self.networks_box.get_selected_row()
-        if row is None:
+        row, ssid = self._get_selected_ssid()
+        if row is None or not ssid:
             return
-
-        box = row.get_child()
-        info_box = box.get_children()[1]
-        name_label = info_box.get_children()[0]
-        ssid = name_label.get_text()
-        # If network name is formatted with markup, strip the markup
-        if not ssid:
-            ssid = name_label.get_label()
-            ssid = ssid.replace("<b>", "").replace("</b>", "")
         self.logging.log(LogLevel.Info, f"Forgetting WiFi network: {ssid}")
 
         dialog = Gtk.MessageDialog(

@@ -53,7 +53,11 @@ def _desktop_entries(directory: Path) -> dict[str, StartupApp]:
     apps: dict[str, StartupApp] = {}
     if not directory.is_dir():
         return apps
-    for path in sorted(directory.iterdir()):
+    try:
+        paths = sorted(directory.iterdir())
+    except OSError:
+        return apps
+    for path in paths:
         if not path.is_file():
             continue
         if path.name.endswith(".desktop"):
@@ -155,12 +159,31 @@ def set_desktop_enabled(app: StartupApp, enabled: bool) -> bool:
             except OSError:
                 return False
             source = target
-        if app.hidden:
+        # The disabled file may have been disabled by a Hidden=true entry
+        # rather than by its filename, so clear it before declaring success.
+        if app.hidden or _is_hidden(source):
             return _set_hidden(source, False)
         return True
 
+    # System-wide entries are disabled with a user override. Enabling one
+    # again must remove the override: leaving a Hidden=false stub behind
+    # would shadow the real desktop entry and lose its Exec line.
     override = USER_AUTOSTART_DIR / f"{app.name}.desktop"
-    return _write_override(override, hidden=not enabled)
+    if enabled:
+        if not override.exists():
+            return True
+        try:
+            text = override.read_text(encoding="utf-8")
+        except OSError:
+            return False
+        if "X-Better-Control-Override=true" not in text:
+            return True
+        try:
+            override.unlink()
+            return True
+        except OSError:
+            return False
+    return _write_override(override, hidden=True)
 
 
 def set_startup_enabled(app: StartupApp, enabled: bool, logger: Logger) -> bool:

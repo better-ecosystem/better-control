@@ -28,13 +28,9 @@ from better_control.services.volume import (
     set_mic_volume,
     get_mic_mute_state,
     toggle_mic_mute,
-    get_sink_identifier_by_id,
-    get_application_mute_state,
     toggle_application_mute,
     get_source_outputs,
-    get_application_mic_mute_state,
     toggle_application_mic_mute,
-    get_application_mic_volume,
     set_application_mic_volume,
 )
 
@@ -59,7 +55,10 @@ class VolumeTab(Gtk.Box):
 
         # Create lock for thread safety
         self._lock = threading.RLock()
-        self._output_changing_lock = threading.Lock() # Lock to prevent re-entrancy in on_output_changed
+        self._output_switch_in_progress = False
+        self._last_output_id = ""
+        self._last_apps_signature = None
+        self._last_mic_apps_signature = None
 
         self.is_visible = False  # Track tab visibility
 
@@ -119,6 +118,7 @@ class VolumeTab(Gtk.Box):
         self.create_apps_input_tab()
 
         self.pack_start(self.notebook, True, True, 0)
+        self.notebook.connect("switch-page", self.on_inner_tab_switched)
 
         # Initialize pulse audio monitoring variables
         self.should_monitor = False  # Don't start monitoring until tab is visible
@@ -176,7 +176,7 @@ class VolumeTab(Gtk.Box):
         combo_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         device_label = Gtk.Label(label=f"{self.txt.volume_device}:")
         self.output_combo = Gtk.ComboBoxText()
-        self.output_combo.connect("changed", self.on_output_changed)
+        self._output_handler_id = self.output_combo.connect("changed", self.on_output_changed)
         combo_box.pack_start(device_label, False, True, 0)
         combo_box.pack_start(self.output_combo, True, True, 0)
         device_box.pack_start(combo_box, False, True, 0)
@@ -305,7 +305,7 @@ class VolumeTab(Gtk.Box):
         combo_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         device_label = Gtk.Label(label=f"{self.txt.volume_device}:")
         self.input_combo = Gtk.ComboBoxText()
-        self.input_combo.connect("changed", self.on_input_changed)
+        self._input_handler_id = self.input_combo.connect("changed", self.on_input_changed)
         combo_box.pack_start(device_label, False, True, 0)
         combo_box.pack_start(self.input_combo, True, True, 0)
         device_box.pack_start(combo_box, False, True, 0)
@@ -497,6 +497,23 @@ class VolumeTab(Gtk.Box):
         """Called when the tab is hidden"""
         self.is_visible = False
 
+    def on_inner_tab_switched(self, notebook, page, page_num):
+        """Refresh only the inner page that became visible."""
+        if not self.is_visible:
+            return
+        if page_num == 0:
+            self.volume_scale.set_value(get_volume(self.logging))
+            self.update_mute_button()
+        elif page_num == 1:
+            self.mic_scale.set_value(get_mic_volume(self.logging))
+            self.update_mic_mute_button()
+        elif page_num == 2:
+            self._last_apps_signature = None
+            self.update_application_list()
+        elif page_num == 3:
+            self._last_mic_apps_signature = None
+            self.update_mic_application_list()
+
     def start_pulse_monitoring(self):
         """Start the PulseAudio monitoring thread for real-time updates"""
         # Only start if not already monitoring
@@ -603,30 +620,25 @@ class VolumeTab(Gtk.Box):
             # Get current notebook page to optimize updates
             current_page = self.notebook.get_current_page()
 
-            # Always update volume and mute states unless user is actively adjusting them
-            updating_volume = hasattr(self, "_volume_change_timeout_id") and self._volume_change_timeout_id
-            updating_mic = hasattr(self, "_mic_volume_change_timeout_id") and self._mic_volume_change_timeout_id
+            # Only touch the widgets that are actually visible.
+            updating_volume = self._volume_change_timeout_id is not None
+            updating_mic = self._mic_volume_change_timeout_id is not None
 
-            # Update main volume if not being adjusted by user and on output tab
-            if not updating_volume and (current_page == 0 or counter % 4 == 0):
+            if current_page == 0 and not updating_volume:
                 self.volume_scale.set_value(get_volume(self.logging))
                 self.update_mute_button()
-
-            # Update mic volume if not being adjusted by user and on input tab
-            if not updating_mic and (current_page == 1 or counter % 4 == 0):
+            elif current_page == 1 and not updating_mic:
                 self.mic_scale.set_value(get_mic_volume(self.logging))
                 self.update_mic_mute_button()
 
-            # Distribute heavier operations across different refresh cycles
-            # Always update device lists on a 6-cycle interval (3 seconds)
-            if counter % 6 == 0:
+            # Device lists change less often; the routing callbacks also
+            # refresh them, so a slower poll is enough here.
+            if counter % 12 == 0:
                 self.update_device_lists()
 
-            # Update application lists based on current tab
-            if current_page == 2 or (counter % 4 == 0 and current_page != 3):
+            if current_page == 2:
                 self.update_application_list()
-
-            if current_page == 3 or (counter % 4 == 2 and current_page != 2):
+            elif current_page == 3:
                 self.update_mic_application_list()
 
         except Exception as e:
@@ -635,72 +647,86 @@ class VolumeTab(Gtk.Box):
         return False  # Don't repeat via GLib (we're manually scheduling)
 
     def update_device_lists(self):
-        """Update output and input device lists and sync dropdown with the actual default sink."""
+        """Update output/input device lists without triggering change handlers."""
         try:
-            self.logging.log(LogLevel.Info, "Updating audio device lists...")
-
             # Get the currently active sink
             current_sink = get_default_sink(self.logging)
             self.logging.log(
-                LogLevel.Info, f"Current active output sink: {current_sink}"
+                LogLevel.Debug, f"Current active output sink: {current_sink}"
             )
 
             # Output devices (speakers/headphones)
-            self.output_combo.remove_all()
             sinks = get_sinks(self.logging)
-
-            if not sinks:
-                self.logging.log(LogLevel.Warn, "No output sinks found!")
-                self.output_combo.append("no-sink", "No Output Devices Found")
-                self.output_combo.set_active(0)
-            else:
-                active_index = -1
-                for i, sink in enumerate(sinks):
-                    self.logging.log(
-                        LogLevel.Info,
-                        f"Adding output sink: {sink['identifier']} ({sink['description']})",
-                    )
-                    self.output_combo.append(sink["identifier"], sink["description"])
-                    if sink["active"]:
-                        active_index = i
-
-                if active_index != -1:
-                    self.output_combo.set_active(active_index)
+            self.output_combo.handler_block(self._output_handler_id)
+            try:
+                self.output_combo.remove_all()
+                if not sinks:
+                    self.logging.log(LogLevel.Warn, "No output sinks found!")
+                    self.output_combo.append("no-sink", "No Output Devices Found")
+                    self.output_combo.set_active(0)
+                    self._last_output_id = ""
                 else:
-                    self.output_combo.set_active(0)  # Default to first item
+                    active_index = -1
+                    active_id = ""
+                    for i, sink in enumerate(sinks):
+                        identifier = str(sink["identifier"])
+                        self.logging.log(
+                            LogLevel.Debug,
+                            f"Adding output sink: {identifier} ({sink['description']})",
+                        )
+                        self.output_combo.append(identifier, str(sink["description"]))
+                        if sink["active"]:
+                            active_index = i
+                            active_id = identifier
+
+                    if active_index != -1:
+                        self.output_combo.set_active(active_index)
+                        self._last_output_id = active_id
+                    else:
+                        # Default to the first item without pretending it is active.
+                        self._last_output_id = str(sinks[0]["identifier"])
+                        self.output_combo.set_active(0)
+            finally:
+                self.output_combo.handler_unblock(self._output_handler_id)
 
             # Get the currently active input source (microphone)
             current_source = get_default_source(self.logging)
             self.logging.log(
-                LogLevel.Info, f"Current active input source: {current_source}"
+                LogLevel.Debug, f"Current active input source: {current_source}"
             )
 
             # Input devices (microphones)
-            self.input_combo.remove_all()
             sources = get_sources(self.logging)
-
-            if not sources:
-                self.logging.log(LogLevel.Warn, "No input sources found!")
-                self.input_combo.append("no-source", "No Input Devices Found")
-                self.input_combo.set_active(0)
-            else:
+            self.input_combo.handler_block(self._input_handler_id)
+            try:
+                self.input_combo.remove_all()
                 active_index = -1
-                source_count = 0  # Track actual position in dropdown
-                for i, source in enumerate(sources):
-                    if "monitor" not in source["name"].lower():  # Skip monitor sources
-                        self.logging.log(
-                            LogLevel.Info,
-                            f"Adding input source: {source['name']} ({source['description']})",
-                        )
-                        self.input_combo.append(source["name"], source["description"])
-                        if source["name"] == current_source:
-                            active_index = source_count
-                        source_count += 1
+                source_count = 0
+                for source in sources:
+                    if "monitor" in source["name"].lower():
+                        continue
+                    self.logging.log(
+                        LogLevel.Debug,
+                        f"Adding input source: {source['name']} ({source.get('description', '')})",
+                    )
+                    self.input_combo.append(
+                        str(source["name"]),
+                        str(source.get("description", source["name"])),
+                    )
+                    if source["name"] == current_source:
+                        active_index = source_count
+                    source_count += 1
 
                 if active_index != -1:
                     self.input_combo.set_active(active_index)
+                elif source_count:
+                    self.input_combo.set_active(0)
                 else:
-                    self.input_combo.set_active(0)  # Default to first item
+                    self.logging.log(LogLevel.Warn, "No input sources found!")
+                    self.input_combo.append("no-source", "No Input Devices Found")
+                    self.input_combo.set_active(0)
+            finally:
+                self.input_combo.handler_unblock(self._input_handler_id)
 
         except Exception as e:
             self.logging.log(LogLevel.Error, f"Failed updating device lists: {e}")
@@ -736,13 +762,39 @@ class VolumeTab(Gtk.Box):
         scale.set_hexpand(True)  # Allow slider to expand horizontally
         return scale
 
+    def _app_volume_pending(self) -> bool:
+        return any(self._app_volume_timeouts.values())
+
+    def _app_mic_volume_pending(self) -> bool:
+        return any(self._app_mic_volume_timeouts.values())
+
     def update_application_list(self):
         """Update application volume controls"""
+        if not self.is_visible or self._app_volume_pending():
+            # Rebuilding the rows while a slider is being dragged destroys
+            # the widget under the pointer.
+            return
+
+        apps = get_applications(self.logging)
+        signature = tuple(
+            (
+                app.get("id"),
+                app.get("name"),
+                app.get("sink"),
+                bool(app.get("muted", False)),
+                app.get("volume"),
+                app.get("icon"),
+                app.get("binary"),
+            )
+            for app in apps
+        )
+        if signature == self._last_apps_signature and self.app_box.get_children():
+            return
+        self._last_apps_signature = signature
+
         # Remove existing controls
         for child in self.app_box.get_children():
             self.app_box.remove(child)
-
-        apps = get_applications(self.logging)
 
         if not apps:
             # Show "No applications playing audio" message
@@ -757,15 +809,22 @@ class VolumeTab(Gtk.Box):
 
         # Get sinks once and prepare sink options
         sinks = get_sinks(self.logging)
-        sink_options = [(s["identifier"], s["description"]) for s in sinks] if sinks else []
+        sink_options = [
+            (str(sink["identifier"]), str(sink["description"])) for sink in sinks
+        ]
+        active_identifiers = {
+            str(sink["id"]): str(sink["identifier"])
+            for sink in sinks
+            if sink.get("active_port")
+        }
 
         for app in apps:
-            card = self._create_app_output_card(app, sink_options)
+            card = self._create_app_output_card(app, sink_options, active_identifiers)
             self.app_box.pack_start(card, False, True, 0)
 
         self.app_box.show_all()
 
-    def _create_app_output_card(self, app, sink_options):
+    def _create_app_output_card(self, app, sink_options, active_identifiers):
         """Create a UI card widget for a single application's output"""
         card = Gtk.Frame()
         card.set_shadow_type(Gtk.ShadowType.ETCHED_IN)
@@ -795,11 +854,11 @@ class VolumeTab(Gtk.Box):
 
         scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         self._configure_slider(scale)
-        scale.set_value(app["volume"])
+        scale.set_value(app.get("volume", 100))
         scale.connect("value-changed", self.on_app_volume_changed, app["id"])
         controls_box.pack_start(scale, True, True, 0)
 
-        app_muted = get_application_mute_state(app["id"], self.logging)
+        app_muted = bool(app.get("muted", False))
         app_mute_button = Gtk.Button()
         if app_muted:
             mute_icon = Gtk.Image.new_from_icon_name("audio-volume-muted-symbolic", Gtk.IconSize.BUTTON)
@@ -824,9 +883,9 @@ class VolumeTab(Gtk.Box):
         for sink_identifier, sink_desc in sink_options:
             output_combo.append(sink_identifier, sink_desc)
 
-        current_sink_identifier = ""
-        if "sink" in app:
-            current_sink_identifier = get_sink_identifier_by_id(app["sink"], self.logging)
+        current_sink_identifier = active_identifiers.get(
+            str(app.get("sink", "")), ""
+        )
 
         # Set active sink
         active_found = False
@@ -849,7 +908,7 @@ class VolumeTab(Gtk.Box):
         card.add(app_grid)
         return card
 
-    def _resolve_app_icon(self, app):
+    def _resolve_app_icon(self, app, fallback="audio-x-generic-symbolic"):
         """Resolve best available icon for app"""
         icon = None
 
@@ -903,7 +962,7 @@ class VolumeTab(Gtk.Box):
 
         # Fallback
         if not icon:
-            icon = Gtk.Image.new_from_icon_name("audio-x-generic-symbolic", Gtk.IconSize.LARGE_TOOLBAR)
+            icon = Gtk.Image.new_from_icon_name(fallback, Gtk.IconSize.LARGE_TOOLBAR)
 
         return icon
 
@@ -919,9 +978,15 @@ class VolumeTab(Gtk.Box):
             # Update mute buttons
             self.update_mute_buttons()
 
-            # Update all application lists
-            self.update_application_list()
-            self.update_mic_application_list()
+            # Only build the application list that is currently visible;
+            # the heavy pactl parsing is deferred until its tab is opened.
+            page = self.notebook.get_current_page()
+            if page == 2:
+                self._last_apps_signature = None
+                self.update_application_list()
+            elif page == 3:
+                self._last_mic_apps_signature = None
+                self.update_mic_application_list()
 
         except Exception as e:
             self.logging.log(LogLevel.Error, f"Error updating volumes: {e}")
@@ -1001,88 +1066,64 @@ class VolumeTab(Gtk.Box):
         """Handle output device selection changes"""
         self.logging.log(LogLevel.Info, "Output device audio changed")
 
-        # Prevent re-entrancy if already processing a change
-        if not self._output_changing_lock.acquire(blocking=False):
-            self.logging.log(LogLevel.Debug, "on_output_changed is already active, skipping.")
+        if self._output_switch_in_progress:
+            self.logging.log(
+                LogLevel.Debug, "A sink change is already in progress, ignoring selection"
+            )
+            return
+
+        active_id = combo.get_active_id()
+        if active_id is None or active_id == "no-sink":
+            self.logging.log(LogLevel.Debug, "No valid sink selected.")
             return
 
         try:
-            active_id = combo.get_active_id()
-            if active_id is None or active_id == "no-sink":
-                self.logging.log(LogLevel.Debug, "No valid sink selected.")
-                return
+            device_id, port_name = active_id.split("####", 1)
+        except ValueError:
+            self.logging.log(LogLevel.Warn, "Invalid sink identifier selected.")
+            self.update_device_lists()
+            return
+        if not device_id:
+            self.logging.log(LogLevel.Warn, "Invalid device_id after split.")
+            return
 
-            device_id, port_name = active_id.split("####")
-            if not device_id:
-                self.logging.log(LogLevel.Warn, "Invalid device_id after split.")
-                return
+        self._output_switch_in_progress = True
+        self.logging.log(
+            LogLevel.Debug,
+            f"Attempting to set sink to: {device_id} with port {port_name}",
+        )
 
-            current_index = combo.get_active()
-            self.logging.log(LogLevel.Debug, f"Attempting to set sink to: {device_id} with port {port_name}")
+        def do_set_sink():
+            success = set_default_sink(device_id, port_name, self.logging)
+            GLib.idle_add(self._finish_output_switch, success, active_id)
 
-            # Run the sink change in a separate thread to avoid blocking the UI thread
-            def do_set_sink():
-                try:
-                    success = set_default_sink(device_id, port_name, self.logging)
+        # Offload the potentially blocking operation
+        threading.Thread(target=do_set_sink, daemon=True).start()
 
-                    def update_ui_after_set_sink():
-                        if not success:
-                            self.logging.log(LogLevel.Error, f"Failed to switch to device {device_id}")
-                            if combo.get_active() != current_index: # Check if user hasn't changed it again
-                                combo.set_active(current_index)
-                            return
+    def _finish_output_switch(self, success: bool, selected_id: str):
+        """Finish a sink switch on the GTK thread and resync the dropdown."""
+        self._output_switch_in_progress = False
+        if getattr(self, "_is_being_destroyed", False):
+            return False
+        if success:
+            self._last_output_id = selected_id
+            self.logging.log(LogLevel.Info, f"Successfully switched to sink: {selected_id}")
+        else:
+            self.logging.log(
+                LogLevel.Error,
+                f"Failed to switch sink to {selected_id}; reverting to {self._last_output_id}",
+            )
 
-                        # Verify the change took effect
-                        # This check should also be non-blocking or handled carefully
-                        new_sink_check_output = get_default_sink(self.logging)
-                        if new_sink_check_output != device_id:
-                            self.logging.log(
-                                LogLevel.Error,
-                                f"Device switch verification failed (expected: {device_id}, got: {new_sink_check_output})",
-                            )
-                            if combo.get_active() != current_index:
-                                combo.set_active(current_index)
-                            return
-
-                        self.logging.log(LogLevel.Info, f"Successfully switched to sink: {device_id}")
-                        # Force refresh of application outputs on the main thread
-                        self.update_application_list() # This itself should use GLib.idle_add for its UI parts
-
-                    GLib.idle_add(update_ui_after_set_sink)
-
-                except Exception as e_thread:
-                    self.logging.log(LogLevel.Error, f"Error in do_set_sink thread: {e_thread}")
-                    # Ensure UI reversion happens on the main thread
-                    def revert_ui_on_error():
-                        if combo.get_active() != current_index:
-                             combo.set_active(current_index)
-                    GLib.idle_add(revert_ui_on_error)
-                finally:
-                    # Release lock in the thread that acquired it, after all operations
-                    # However, the primary lock is released in the main path.
-                    # This secondary lock management needs careful thought if do_set_sink is complex.
-                    # For now, the main lock is released outside this thread.
-                    pass
-            
-            # Offload the potentially blocking operation
-            thread = threading.Thread(target=do_set_sink)
-            thread.daemon = True
-            thread.start()
-
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Error in on_output_changed: {e}")
-            # Fallback: ensure lock is released if an error occurs before thread start
-            # self._output_changing_lock.release() # Releasing here might be too early if thread is started
-        finally:
-            # Release the lock after initiating the process
-            # The actual sink change and UI updates are now threaded or scheduled via GLib.idle_add
-            # Consider if lock should be released by the thread or GLib.idle_add callback
-            GLib.timeout_add(100, self._release_output_changing_lock) # Release after a short delay
-
-    def _release_output_changing_lock(self):
-        if self._output_changing_lock.locked():
-            self._output_changing_lock.release()
-        return False # Do not repeat
+        # Re-read the real state; this also reverts a failed selection.
+        self.update_device_lists()
+        self._last_apps_signature = None
+        self._last_mic_apps_signature = None
+        page = self.notebook.get_current_page()
+        if page == 2:
+            self.update_application_list()
+        elif page == 3:
+            self.update_mic_application_list()
+        return False
 
     def on_input_changed(self, combo):
         """Handle input device selection changes"""
@@ -1126,46 +1167,25 @@ class VolumeTab(Gtk.Box):
 
     def on_app_output_changed(self, combo, app_id):
         """Handle application output device changes"""
-
-        if combo.get_active_id() is None or combo.get_active_id() == "no-sink":
+        active_id = combo.get_active_id()
+        if not active_id or active_id == "no-sink":
             return
 
-        device_id, port_name = combo.get_active_id().split("####")
-
+        device_id, port_name = active_id.split("####", 1)
         if device_id:
-            try:
-                # First check if the application still exists
-                app_exists = False
-                apps = get_applications(self.logging)
-                for app in apps:
-                    if app["id"] == app_id:
-                        app_exists = True
-                        break
-
-                if app_exists:
-                    move_application_to_sink(app_id, device_id, port_name, self.logging)
-                    self.logging.log(
-                        LogLevel.Info,
-                        f"Moving application {app_id} to sink {device_id}",
-                    )
-                else:
-                    self.logging.log(
-                        LogLevel.Warn,
-                        f"Cannot move application {app_id}, it no longer exists",
-                    )
-                    # Force refresh to remove stale apps
-                    self.update_application_list()
-            except Exception as e:
-                self.logging.log(
-                    LogLevel.Error, f"Failed moving application to sink: {e}"
-                )
-                # Force refresh to ensure UI is in sync with actual state
-                self.update_application_list()
+            move_application_to_sink(app_id, device_id, port_name, self.logging)
+            self.logging.log(
+                LogLevel.Info,
+                f"Moving application {app_id} to sink {device_id}",
+            )
+            # The application's sink changed; force the next render.
+            self._last_apps_signature = None
+            GLib.idle_add(self.update_application_list)
 
     def on_app_mute_clicked(self, button, app_id):
         """Handle application mute button clicks"""
         toggle_application_mute(app_id, self.logging)
-        self.update_application_list()
+        GLib.idle_add(self.update_application_list)
 
     def on_app_mic_volume_changed(self, scale, app_id):
         """Handle application microphone volume changes"""
@@ -1204,7 +1224,7 @@ class VolumeTab(Gtk.Box):
     def on_app_mic_mute_clicked(self, button, app_id):
         """Handle application microphone mute button clicks"""
         toggle_application_mic_mute(app_id, self.logging)
-        self.update_mic_application_list()
+        GLib.idle_add(self.update_mic_application_list)
 
     def icon_exists(self, icon_name):
         """Check if an icon exists in the icon theme"""
@@ -1227,12 +1247,31 @@ class VolumeTab(Gtk.Box):
 
     def update_mic_application_list(self):
         """Update microphone application list"""
+        if not self.is_visible or self._app_mic_volume_pending():
+            return
+
+        # Get controls for each application using microphone
+        mic_apps = get_source_outputs(self.logging)
+        signature = tuple(
+            (
+                app.get("id"),
+                app.get("name"),
+                app.get("source"),
+                bool(app.get("muted", False)),
+                app.get("volume"),
+                app.get("icon"),
+                app.get("binary"),
+            )
+            for app in mic_apps
+        )
+        if signature == self._last_mic_apps_signature and self.mic_app_box.get_children():
+            return
+        self._last_mic_apps_signature = signature
+
         # Remove existing controls
         for child in self.mic_app_box.get_children():
             self.mic_app_box.remove(child)
 
-        # Add controls for each application using microphone
-        mic_apps = get_source_outputs(self.logging)
         if not mic_apps:
             # Show "No applications using microphone" message
             no_mic_apps_label = Gtk.Label()
@@ -1241,83 +1280,65 @@ class VolumeTab(Gtk.Box):
             no_mic_apps_label.set_margin_top(5)
             no_mic_apps_label.set_margin_bottom(5)
             self.mic_app_box.pack_start(no_mic_apps_label, False, True, 0)
-        else:
-            for app in mic_apps:
-                # Create a card-like container for each app
-                card = Gtk.Frame()
-                card.set_shadow_type(Gtk.ShadowType.ETCHED_IN)
-                card.set_margin_bottom(8)
+            self.mic_app_box.show_all()
+            return
 
-                # Main container within card
-                app_grid = Gtk.Grid()
-                app_grid.set_margin_start(10)
-                app_grid.set_margin_end(10)
-                app_grid.set_margin_top(8)
-                app_grid.set_margin_bottom(8)
-                app_grid.set_column_spacing(12)
-                app_grid.set_row_spacing(4)
+        for app in mic_apps:
+            # Create a card-like container for each app
+            card = Gtk.Frame()
+            card.set_shadow_type(Gtk.ShadowType.ETCHED_IN)
+            card.set_margin_bottom(8)
 
-                # App icon
-                icon = None
+            # Main container within card
+            app_grid = Gtk.Grid()
+            app_grid.set_margin_start(10)
+            app_grid.set_margin_end(10)
+            app_grid.set_margin_top(8)
+            app_grid.set_margin_bottom(8)
+            app_grid.set_column_spacing(12)
+            app_grid.set_row_spacing(4)
 
-                # Try icon from app info first
-                if "icon" in app:
-                    icon_name = app["icon"]
-                    if self.is_visible:
-                        self.logging.log(LogLevel.Debug, f"Trying app icon: {icon_name}")
-                    if self.icon_exists(icon_name):
-                        icon = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR)
+            # App icon
+            icon = self._resolve_app_icon(
+                app, fallback="audio-input-microphone-symbolic"
+            )
+            app_grid.attach(icon, 0, 0, 1, 2)
 
-                # If icon is not valid or not found, try binary name as icon
-                if not icon and "binary" in app:
-                    binary_name = app["binary"].lower()
-                    if self.is_visible:
-                        self.logging.log(LogLevel.Debug, f"Trying binary icon: {binary_name}")
-                    if self.icon_exists(binary_name):
-                        icon = Gtk.Image.new_from_icon_name(binary_name, Gtk.IconSize.LARGE_TOOLBAR)
+            # App name with bold styling
+            name_label = Gtk.Label()
+            name_label.set_markup(f"<b>{GLib.markup_escape_text(app['name'])}</b>")
+            name_label.set_halign(Gtk.Align.START)
+            name_label.set_hexpand(True)
+            app_grid.attach(name_label, 1, 0, 1, 1)
 
-                # Last resort: fallback to generic audio icon
-                if not icon:
-                    icon = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.LARGE_TOOLBAR)
+            # Volume controls in second row
+            controls_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
 
-                # Position icon at top
-                app_grid.attach(icon, 0, 0, 1, 2)
+            # Volume slider (parsed together with the source output list)
+            volume = int(app.get("volume", 100))
+            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+            self._configure_slider(scale)
+            scale.set_value(volume)
+            scale.connect("value-changed", self.on_app_mic_volume_changed, app["id"])
+            controls_box.pack_start(scale, True, True, 0)
 
-                # App name with bold styling
-                name_label = Gtk.Label()
-                name_label.set_markup(f"<b>{GLib.markup_escape_text(app['name'])}</b>")
-                name_label.set_halign(Gtk.Align.START)
-                name_label.set_hexpand(True)
-                app_grid.attach(name_label, 1, 0, 1, 1)
+            # Mic mute button
+            app_mic_muted = bool(app.get("muted", False))
+            app_mic_mute_button = Gtk.Button()
+            if app_mic_muted:
+                mute_icon = Gtk.Image.new_from_icon_name("microphone-disabled-symbolic", Gtk.IconSize.BUTTON)
+                app_mic_mute_button.set_tooltip_text(self.txt.app_input_unmute)
+            else:
+                mute_icon = Gtk.Image.new_from_icon_name("microphone-sensitivity-high-symbolic", Gtk.IconSize.BUTTON)
+                app_mic_mute_button.set_tooltip_text(self.txt.app_input_mute)
+            app_mic_mute_button.set_image(mute_icon)
+            app_mic_mute_button.connect("clicked", self.on_app_mic_mute_clicked, app["id"])
+            controls_box.pack_start(app_mic_mute_button, False, False, 0)
 
-                # Volume controls in second row
-                controls_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+            app_grid.attach(controls_box, 1, 1, 1, 1)
 
-                # Volume slider
-                volume = get_application_mic_volume(app["id"], self.logging)
-                scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-                self._configure_slider(scale)
-                scale.set_value(volume)
-                scale.connect("value-changed", self.on_app_mic_volume_changed, app["id"])
-                controls_box.pack_start(scale, True, True, 0)
-
-                # Mic mute button
-                app_mic_muted = get_application_mic_mute_state(app["id"], self.logging)
-                app_mic_mute_button = Gtk.Button()
-                if app_mic_muted:
-                    mute_icon = Gtk.Image.new_from_icon_name("microphone-disabled-symbolic", Gtk.IconSize.BUTTON)
-                    app_mic_mute_button.set_tooltip_text(self.txt.app_input_unmute)
-                else:
-                    mute_icon = Gtk.Image.new_from_icon_name("microphone-sensitivity-high-symbolic", Gtk.IconSize.BUTTON)
-                    app_mic_mute_button.set_tooltip_text(self.txt.app_input_mute)
-                app_mic_mute_button.set_image(mute_icon)
-                app_mic_mute_button.connect("clicked", self.on_app_mic_mute_clicked, app["id"])
-                controls_box.pack_start(app_mic_mute_button, False, False, 0)
-
-                app_grid.attach(controls_box, 1, 1, 1, 1)
-
-                card.add(app_grid)
-                self.mic_app_box.pack_start(card, False, True, 0)
+            card.add(app_grid)
+            self.mic_app_box.pack_start(card, False, True, 0)
 
         self.mic_app_box.show_all()
 

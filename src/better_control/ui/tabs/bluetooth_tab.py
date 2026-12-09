@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import gi  # type: ignore
+import threading
 
 from better_control.core.logger import LogLevel, Logger
 from better_control.core.translations import English, Spanish
@@ -9,6 +10,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib, Gdk # type: ignore
 
 from better_control.services.bluetooth import (
+    get_bluetooth_manager,
     get_bluetooth_status,
     set_bluetooth_power,
     get_devices,
@@ -40,6 +42,12 @@ class BluetoothTab(Gtk.Box):
         self.is_discovering = False
         self.discovery_timeout_id = None
         self.discovery_check_id = None
+        self._destroyed = False
+        self._update_in_progress = False
+        self._update_pending = False
+        self._periodic_source = None
+        self._devices_signature = None
+        self._processing_buttons: dict[str, Gtk.Button] = {}
 
         # Create header box with title and refresh button
         header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -84,7 +92,7 @@ class BluetoothTab(Gtk.Box):
         self.refresh_button.set_valign(Gtk.Align.CENTER)
         self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-        self.refresh_label = Gtk.Label(label="Refresh")
+        self.refresh_label = Gtk.Label(label=getattr(self.txt, "refresh", "Refresh"))
         self.refresh_label.set_margin_start(5)
         self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
         
@@ -128,8 +136,12 @@ class BluetoothTab(Gtk.Box):
         power_label.set_markup(f"<b>{self.txt.bluetooth_power}</b>")
         power_label.set_halign(Gtk.Align.START)
         self.power_switch = Gtk.Switch()
-        self.power_switch.set_active(get_bluetooth_status(self.logging))
-        self.power_switch.connect("notify::active", self.on_power_switched)
+        self._powered = get_bluetooth_status(self.logging)
+        self.power_switch.set_active(self._powered)
+        self._power_handler_id = self.power_switch.connect(
+            "notify::active", self.on_power_switched
+        )
+        self.refresh_button.set_visible(self._powered)
         power_box.pack_start(power_label, False, True, 0)
         power_box.pack_end(self.power_switch, False, True, 0)
         content_box.pack_start(power_box, False, True, 0)
@@ -156,22 +168,31 @@ class BluetoothTab(Gtk.Box):
         scroll_window.add(content_box)
         self.pack_start(scroll_window, True, True, 0)
 
-        # Check for connected Bluetooth devices and switch audio if necessary
-        devices = get_devices(self.logging)
-        for device in devices:
-            if device['connected']:
-                from better_control.services.bluetooth import get_bluetooth_manager
-                manager = get_bluetooth_manager(self.logging)
-                manager._switch_to_bluetooth_audio(device['path'])
-                break
+        # Restore audio routing for an already-connected device without
+        # blocking the GTK main thread while pactl runs.
+        threading.Thread(target=self._restore_connected_audio, daemon=True).start()
 
         # Initial device list population
         self.update_device_list()
-        
-        self.connect('key-press-event', self.on_key_press)
 
-        # Set up periodic device list updates
-        GLib.timeout_add(2000, self.periodic_update)
+        self.connect('key-press-event', self.on_key_press)
+        self.connect("map", self.on_mapped)
+        self.connect("unmap", self.on_unmapped)
+        self.connect("destroy", self.on_destroy)
+        if self.get_mapped():
+            self.start_periodic_updates()
+
+    def _restore_connected_audio(self) -> None:
+        try:
+            manager = get_bluetooth_manager(self.logging)
+            if not manager.bluetooth_supported():
+                return
+            for device in manager.get_devices():
+                if device["connected"]:
+                    manager._switch_to_bluetooth_audio(device["path"])
+                    break
+        except Exception as e:
+            self.logging.log(LogLevel.Warn, f"Could not restore Bluetooth audio routing: {e}")
 
 
     def on_refresh_enter(self, widget, event):
@@ -201,56 +222,121 @@ class BluetoothTab(Gtk.Box):
                 self.logging.log(LogLevel.Info, "Unable to refresh devices, bluetooth is off")
                 
 
-    def update_device_list(self):
-        """Update the list of Bluetooth devices"""
-        # Clear existing devices
-        try:
-            for child in self.devices_box.get_children():
-                self.devices_box.remove(child)
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Error clearing device list: {e}")
+    def update_device_list(self, force: bool = False):
+        """Refresh the device list without blocking the GTK main thread."""
+        if self._destroyed or getattr(self, "is_being_destroyed", False):
+            return
+        if self._update_in_progress:
+            self._update_pending = True
+            return
+        # Rebuilding the list destroys the buttons whose async connection
+        # operations are still running.
+        if self._processing_buttons:
+            self._update_pending = True
+            return
 
-        # Only add devices if Bluetooth is enabled
-        if get_bluetooth_status(self.logging):
-            # Add devices
+        self._update_in_progress = True
+
+        def worker():
             try:
-                devices = get_devices(self.logging)
-                for device in devices:
-                    # Get battery info for connected devices
-                    if device['connected']:
-                        from better_control.services.bluetooth import get_bluetooth_manager
-                        manager = get_bluetooth_manager(self.logging)
-                        battery = manager.get_device_battery(device['path'])
-                        if battery is not None:
-                            device['battery'] = battery
-                    device_row = BluetoothDeviceRow(device, self.txt)
-                    device_row.connect_button.connect(
-                        "clicked", self.on_connect_clicked, device["path"]
-                    )
-                    device_row.disconnect_button.connect(
-                        "clicked", self.on_disconnect_clicked, device["path"]
-                    )
-                    device_row.forget_button.connect(
-                        "clicked", self.on_forget_clicked, device["path"]
-                    )
-                    self.devices_box.pack_start(device_row, False, True, 0)
+                if not get_bluetooth_status(self.logging):
+                    devices = []
+                else:
+                    devices = get_devices(self.logging)
+                    manager = get_bluetooth_manager(self.logging)
+                    for device in devices:
+                        if device["connected"]:
+                            battery = manager.get_device_battery(device["path"])
+                            if battery is not None:
+                                device["battery"] = battery
+                error = None
             except Exception as e:
-                self.logging.log(LogLevel.Error, f"Error populating device list: {e}")
+                devices = []
+                error = e
+            GLib.idle_add(self._apply_device_list, devices, error, force)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_device_list(self, devices, error, force: bool):
+        """Apply a device list fetched on a worker thread."""
+        self._update_in_progress = False
+        if self._destroyed or getattr(self, "is_being_destroyed", False):
+            return False
+
+        if error is not None:
+            self.logging.log(LogLevel.Error, f"Error populating device list: {error}")
+
+        # Do not destroy buttons whose async operation is still running.
+        if self._processing_buttons:
+            self._update_pending = True
+            return False
+
+        signature = tuple(
+            (
+                device.get("path"),
+                device.get("name"),
+                device.get("connected"),
+                device.get("paired"),
+                device.get("icon"),
+                device.get("battery"),
+            )
+            for device in devices
+        )
+        if not force and error is None and signature == self._devices_signature:
+            if self._update_pending:
+                self._update_pending = False
+                self.update_device_list()
+            return False
+        self._devices_signature = signature
+
+        for child in self.devices_box.get_children():
+            self.devices_box.remove(child)
+
+        for device in devices:
+            device_row = BluetoothDeviceRow(device, self.txt)
+            device_row.connect_button.connect(
+                "clicked", self.on_connect_clicked, device["path"]
+            )
+            device_row.disconnect_button.connect(
+                "clicked", self.on_disconnect_clicked, device["path"]
+            )
+            device_row.forget_button.connect(
+                "clicked", self.on_forget_clicked, device["path"]
+            )
+            self.devices_box.pack_start(device_row, False, True, 0)
 
         self.devices_box.show_all()
 
+        if self._update_pending:
+            self._update_pending = False
+            self.update_device_list(force=True)
+        return False
+
     def periodic_update(self):
         """Update the device list periodically"""
-        try:
-            # Skip update if tab is being destroyed
-            if hasattr(self, 'is_being_destroyed') and self.is_being_destroyed:
-                return False
-
+        if self._destroyed or getattr(self, "is_being_destroyed", False):
+            self._periodic_source = None
+            return False
+        if self.get_mapped():
             self.update_device_list()
-            return True  # Keep the timer active
-        except Exception as e:
-            self.logging.log(LogLevel.Error, f"Error in periodic update: {e}")
-            return True  # Keep trying
+        return True  # Keep the timer active
+
+    def start_periodic_updates(self):
+        if self._destroyed or self._periodic_source is not None:
+            return
+        self._periodic_source = GLib.timeout_add_seconds(2, self.periodic_update)
+        self.update_device_list()
+
+    def stop_periodic_updates(self):
+        if self._periodic_source is not None:
+            GLib.source_remove(self._periodic_source)
+            self._periodic_source = None
+
+    def on_mapped(self, widget):
+        self.start_periodic_updates()
+
+    def on_unmapped(self, widget):
+        self.stop_periodic_updates()
 
     def __del__(self):
         """Clean up resources when tab is destroyed"""
@@ -261,11 +347,14 @@ class BluetoothTab(Gtk.Box):
 
     def on_destroy(self, widget):
         """Clean up resources when tab is destroyed"""
+        self._destroyed = True
         self.is_being_destroyed = True
         self.cleanup_resources()
 
     def cleanup_resources(self):
         """Clean up all resources used by the tab"""
+        self.stop_periodic_updates()
+        self._processing_buttons.clear()
         # Stop discovery if active
         if self.is_discovering:
             try:
@@ -299,16 +388,26 @@ class BluetoothTab(Gtk.Box):
             gparam: GObject parameter
         """
         is_enabled = switch.get_active()
-        set_bluetooth_power(is_enabled, self.logging)
+        if not set_bluetooth_power(is_enabled, self.logging):
+            self.logging.log(LogLevel.Error, "Failed to change Bluetooth power state")
+            self.power_switch.handler_block(self._power_handler_id)
+            try:
+                self.power_switch.set_active(self._powered)
+            finally:
+                self.power_switch.handler_unblock(self._power_handler_id)
+            return
+
+        self._powered = is_enabled
         # Update UI based on Bluetooth state
         if is_enabled:
             # Bluetooth enabled - show scan button
             self.refresh_button.set_visible(True)
             # Update device list
-            self.update_device_list()
+            self.update_device_list(force=True)
         else:
             # Bluetooth disabled - hide scan button
             self.refresh_button.set_visible(False)
+            self._devices_signature = None
             # Clear all devices from the list
             for child in self.devices_box.get_children():
                 self.devices_box.remove(child)
@@ -342,8 +441,8 @@ class BluetoothTab(Gtk.Box):
             self.logging.log(
                 LogLevel.Error, f"Failed to start Bluetooth discovery: {e}"
             )
-            button.set_label(self.txt.bluetooth_scan_devices)
             button.set_sensitive(True)
+            self.refresh_label.set_label(self.txt.bluetooth_scan_devices)
             return
 
         # Store the start time
@@ -391,7 +490,7 @@ class BluetoothTab(Gtk.Box):
         self.logging.log(LogLevel.Info, "Stopping Bluetooth device scan")
         if not self.is_discovering:
             button.set_sensitive(True)
-            button.set_label(self.txt.bluetooth_scan_devices)
+            self.refresh_label.set_label(self.txt.bluetooth_scan_devices)
             return
 
         try:
@@ -408,7 +507,7 @@ class BluetoothTab(Gtk.Box):
                 self.discovery_check_id = None
             # Restore original button appearance with hover behavior
             button.set_sensitive(True)
-            self.refresh_label.set_label("Refresh")
+            self.refresh_label.set_label(getattr(self.txt, "refresh", "Refresh"))
             self.refresh_revealer.set_reveal_child(False)
             # Force update the button appearance
             self.refresh_btn_box.queue_draw()

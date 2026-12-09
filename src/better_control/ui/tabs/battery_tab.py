@@ -61,12 +61,43 @@ class BatteryTab(Gtk.Box):
         self.scroll_window.add(self.content_box)
         self.pack_start(self.scroll_window, True, True, 0)
 
-        self.power_mode_dropdown.connect("changed", self.set_power_mode)
+        self._power_mode_handler_id = self.power_mode_dropdown.connect("changed", self.set_power_mode)
         
         self.connect('key-press-event', self.on_key_press)
 
+        self._battery_signature = None
+        self._refresh_timer = None
+        self.is_visible = False
+        self._power_mode_index = self.power_mode_dropdown.get_active()
+
         self.refresh_battery_info()
-        GLib.timeout_add_seconds(10, self.refresh_battery_info)
+        self.connect("map", self.on_map)
+        self.connect("unmap", self.on_unmap)
+        self.connect("destroy", self.on_destroy)
+
+    def on_map(self, widget):
+        self.is_visible = True
+        self.refresh_battery_info()
+        if self._refresh_timer is None:
+            self._refresh_timer = GLib.timeout_add_seconds(10, self._periodic_refresh)
+
+    def on_unmap(self, widget):
+        self.is_visible = False
+        if self._refresh_timer is not None:
+            GLib.source_remove(self._refresh_timer)
+            self._refresh_timer = None
+
+    def on_destroy(self, widget):
+        if self._refresh_timer is not None:
+            GLib.source_remove(self._refresh_timer)
+            self._refresh_timer = None
+
+    def _periodic_refresh(self):
+        if not self.is_visible:
+            self._refresh_timer = None
+            return False
+        self.refresh_battery_info()
+        return True
         
     # keybinds for battery tab
     def on_key_press(self, widget, event):
@@ -92,16 +123,26 @@ class BatteryTab(Gtk.Box):
                 def update_ui():
                     self.power_mode_dropdown.set_sensitive(True)
                     if success:
+                        self._power_mode_index = self.power_mode_dropdown.get_active()
                         self.logging.log(
                             LogLevel.Info,
                             f"Power mode changed to: {selected_mode} ({mode_value})",
                         )
-                        self.refresh_battery_info()
                     else:
+                        # Revert the dropdown; otherwise it keeps showing a
+                        # profile that was never applied and the mode buttons
+                        # stay disabled.
+                        self.power_mode_dropdown.handler_block(self._power_mode_handler_id)
+                        try:
+                            if self._power_mode_index is not None:
+                                self.power_mode_dropdown.set_active(self._power_mode_index)
+                        finally:
+                            self.power_mode_dropdown.handler_unblock(self._power_mode_handler_id)
                         error_message = "Could not set the power profile. Is power-profiles-daemon installed?"
                         self.logging.log(LogLevel.Error, error_message)
                         if self.parent:
                             self.parent.show_error_dialog(error_message)
+                    self.refresh_battery_info(force=True)
                     return False
 
                 GLib.idle_add(update_ui)
@@ -305,12 +346,30 @@ class BatteryTab(Gtk.Box):
         tab_label = Gtk.Label(title)
         notebook.append_page(grid, tab_label)
 
-    def refresh_battery_info(self, button=None):
+    def refresh_battery_info(self, button=None, force: bool = False):
         """Refresh battery information using UPower with improved visual representation."""
         if button:
             self.logging.log(
                 LogLevel.Info, "Manual refresh of battery information requested"
             )
+            force = True
+
+        active_mode = self.power_mode_dropdown.get_active_text()
+        batteries = read_batteries(self.logging)
+        signature = (
+            active_mode,
+            tuple(
+                (battery.path, tuple(sorted(battery.fields.items())))
+                for battery in batteries
+            ),
+        )
+        if (
+            not force
+            and signature == self._battery_signature
+            and self.content_box.get_children()
+        ):
+            return True
+        self._battery_signature = signature
 
         for child in self.content_box.get_children():
             self.content_box.remove(child)
@@ -329,9 +388,6 @@ class BatteryTab(Gtk.Box):
             self.txt.battery_balanced: "power-profile-balanced-symbolic",
             self.txt.battery_performance: "power-profile-performance-symbolic"
         }
-
-        # Get current active mode
-        active_mode = self.power_mode_dropdown.get_active_text()
 
         for mode, profile in self.power_modes.items():
             mode_button = Gtk.Button()
@@ -370,8 +426,6 @@ class BatteryTab(Gtk.Box):
         # Add separator
         separator = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         self.content_box.pack_start(separator, False, False, 0)
-
-        batteries = read_batteries(self.logging)
 
         if not batteries:
             # Create styled "no battery" message
@@ -429,8 +483,17 @@ class BatteryTab(Gtk.Box):
         # Find index of the selected mode
         if mode in self.power_modes:
             index = list(self.power_modes.keys()).index(mode)
+            if index == self.power_mode_dropdown.get_active():
+                # Selecting the current mode does not emit "changed", so
+                # re-enable the buttons instead of leaving them disabled.
+                for child in button.get_parent().get_children():
+                    child.set_sensitive(True)
+                return
             # Set the dropdown to this index (will trigger the "changed" signal)
             self.power_mode_dropdown.set_active(index)
+        else:
+            for child in button.get_parent().get_children():
+                child.set_sensitive(True)
 
     def __load_gui(self, parent):
         self.set_margin_top(15)
@@ -485,7 +548,7 @@ class BatteryTab(Gtk.Box):
         self.refresh_button.set_valign(Gtk.Align.CENTER)
         self.refresh_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.refresh_icon = Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON)
-        self.refresh_label = Gtk.Label(label="Refresh")
+        self.refresh_label = Gtk.Label(label=getattr(self.txt, "refresh", "Refresh"))
         self.refresh_label.set_margin_start(5)
         self.refresh_btn_box.pack_start(self.refresh_icon, False, False, 0)
         

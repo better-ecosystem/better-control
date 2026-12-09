@@ -38,7 +38,7 @@ def set_volume(value: int, logging: Logger) -> None:
         subprocess.run(
             ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{value}%"], check=True
         )
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed setting volume: {e}")
 
 
@@ -62,7 +62,7 @@ def toggle_mute(logging: Logger) -> None:
         subprocess.run(
             ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"], check=True
         )
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed toggling mute: {e}")
 
 
@@ -177,7 +177,7 @@ def get_applications(logging: Logger) -> List[Dict[str, str]]:
             )
 
         # Handle volume info
-        elif "Volume:" in line:
+        elif line.startswith("Volume:"):
             logging.log(LogLevel.Debug, f"Found Volume Line: {line}")
             match = re.search(r"(\d+)%", line)
             if match:
@@ -187,6 +187,10 @@ def get_applications(logging: Logger) -> List[Dict[str, str]]:
                 )
             else:
                 logging.log(LogLevel.Debug, f"Failed to parse volume from: {line}")
+
+        # Handle mute state
+        elif "Mute:" in line:
+            current_app["muted"] = "yes" in line.lower()
 
         # Handle sink info
         elif "Sink:" in line:
@@ -292,7 +296,7 @@ def set_application_volume(app_id: str, value: int, logging: Logger) -> None:
         subprocess.run(
             ["pactl", "set-sink-input-volume", app_id, f"{value}%"], check=True
         )
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed setting application volume: {e}")
 
 
@@ -305,9 +309,33 @@ def move_application_to_sink(app_id: str, sink_name: str, port_name: str, loggin
     """
     try:
         subprocess.run(["pactl", "move-sink-input", app_id, sink_name], check=True)
-        subprocess.run(["pactl", "set-sink-port", sink_name, port_name], check=True)                          
-    except subprocess.CalledProcessError as e:
+        if port_name:
+            subprocess.run(["pactl", "set-sink-port", sink_name, port_name], check=True)
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed moving application to sink: {e}")
+
+
+def _bluetooth_address_from_sink(sink_name: str) -> str | None:
+    """Extract the device address from a PipeWire/PulseAudio bluez sink name."""
+    prefix, separator, rest = sink_name.partition(".")
+    if not separator or prefix not in (
+        "bluez_output",
+        "bluez_sink",
+        "bluez_input",
+        "bluez_source",
+    ):
+        return None
+    address = rest.split(".", 1)[0]
+    if "_" not in address:
+        return None
+    return address.replace("_", ":")
+
+
+def _bluetooth_card_for_sink(sink_name: str) -> str:
+    address = _bluetooth_address_from_sink(sink_name)
+    if address:
+        return "bluez_card." + address.replace(":", "_")
+    return sink_name.split(".", 1)[0]
 
 
 def set_default_sink(sink_name: str, port_name: str, logging: Logger) -> bool:
@@ -330,21 +358,36 @@ def set_default_sink(sink_name: str, port_name: str, logging: Logger) -> bool:
         
         # Special handling for Bluetooth devices
         is_bluetooth = "bluez" in sink_name.lower()
+        bluetooth_address = _bluetooth_address_from_sink(sink_name)
         if is_bluetooth:
-            # Verify Bluetooth connection
-            bt_status = subprocess.getoutput("bluetoothctl info")
+            # Verify Bluetooth connection for this specific device.
+            if bluetooth_address:
+                bt_status = subprocess.getoutput(
+                    f"bluetoothctl info {bluetooth_address}"
+                )
+            else:
+                bt_status = subprocess.getoutput("bluetoothctl info")
             if "Connected: yes" not in bt_status:
                 logging.log(LogLevel.Error, f"Bluetooth device not connected: {sink_name}")
                 return False
-                
-            # Set appropriate profile if needed
-            profile = "a2dp_sink" if "a2dp" not in sink_name.lower() else None
-            if profile:
-                subprocess.run(["pactl", "set-card-profile", sink_name.split(".")[0], profile],
-                             check=False)
+
+            # Set the A2DP profile if the sink is not already using it.
+            if "a2dp" not in sink_name.lower():
+                card_name = _bluetooth_card_for_sink(sink_name)
+                for profile in ("a2dp_sink", "a2dp-sink"):
+                    result = subprocess.run(
+                        ["pactl", "set-card-profile", card_name, profile],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    if result.returncode == 0:
+                        break
 
         # Set the default sink with retry logic
         max_retries = 3
+        result = None
+        result_port = None
         for attempt in range(max_retries):
             result = subprocess.run(
                 ["pactl", "set-default-sink", sink_name],
@@ -355,6 +398,10 @@ def set_default_sink(sink_name: str, port_name: str, logging: Logger) -> bool:
                 logging.log(LogLevel.Warn, 
                            f"Attempt {attempt + 1} failed at device sink: {result.stderr.decode().strip()}")
                 continue
+            if not port_name:
+                # Some virtual sinks have no selectable port.
+                result_port = result
+                break
             result_port = subprocess.run(
                 ["pactl", "set-sink-port", sink_name, port_name],
                 stderr=subprocess.PIPE,
@@ -365,9 +412,9 @@ def set_default_sink(sink_name: str, port_name: str, logging: Logger) -> bool:
             logging.log(LogLevel.Warn, 
                        f"Attempt {attempt + 1} failed at port setup: {result_port.stderr.decode().strip()}")
             time.sleep(0.5)
-        if result_port.returncode != 0:
-            logging.log(LogLevel.Error,
-                      f"Failed to set default sink: {result.stderr.decode().strip()}")
+        if result_port is None or result_port.returncode != 0:
+            error = result_port.stderr.decode().strip() if result_port is not None else ""
+            logging.log(LogLevel.Error, f"Failed to set default sink: {error}")
             return False
 
         # Verify the change took effect with timeout
@@ -383,9 +430,10 @@ def set_default_sink(sink_name: str, port_name: str, logging: Logger) -> bool:
                       f"Device switch verification timed out (expected: {sink_name}, got: {new_sink})")
             if is_bluetooth:
                 # Try to recover Bluetooth connection
-                subprocess.run(["bluetoothctl", "disconnect"], check=False)
-                time.sleep(1)
-                subprocess.run(["bluetoothctl", "connect", sink_name.split(".")[0]], check=False)
+                if bluetooth_address:
+                    subprocess.run(["bluetoothctl", "disconnect", bluetooth_address], check=False)
+                    time.sleep(1)
+                    subprocess.run(["bluetoothctl", "connect", bluetooth_address], check=False)
             return False
 
         # Move all running apps to the new sink
@@ -424,61 +472,129 @@ def set_default_sink(sink_name: str, port_name: str, logging: Logger) -> bool:
         return False
 
 
+def _finish_sink(
+    sink: dict[str, object], active_sink: str
+) -> List[Dict[str, str | bool]]:
+    """Expand one parsed sink into one entry per available port."""
+    name = str(sink["name"])
+    if not name:
+        return []
+
+    description = str(sink["description"])
+    active_port_name = sink["active_port_name"]
+    ports = sink["ports"]
+    if not isinstance(ports, dict):
+        return []
+
+    if not ports:
+        # Virtual sinks can have no ports. Expose them once with an empty
+        # port so they can still be selected as the default sink.
+        return [
+            {
+                "id": str(sink["id"]),
+                "name": name,
+                "description": description,
+                "port": "",
+                "identifier": f"{name}####",
+                "active": name == active_sink,
+                "active_port": name == active_sink,
+            }
+        ]
+
+    entries: List[Dict[str, str | bool]] = []
+    for port, port_description in ports.items():
+        entries.append(
+            {
+                "id": str(sink["id"]),
+                "name": name,
+                "description": f"{port} - {description}",
+                "port": port,
+                "identifier": f"{name}####{port}",
+                "active": name == active_sink and port == active_port_name,
+                "active_port": port == active_port_name,
+            }
+        )
+    return entries
+
+
 def get_sinks(logging: Logger) -> List[Dict[str, str | bool]]:
     """Get list of audio sinks (output devices).
-    
+
     Returns:
         List[Dict[str, str]]: List of sinks with keys: id, name, description, port, identifier active, active_port
-        
-        - active and active_port are the only boolean 
+
+        - active and active_port are the only boolean
         - identifier is a concatenation of name and port
         - active is True if the sink and its associated is the current default for every app
-        - active_port is True if this port of a device is the default when the device is connected 
+        - active_port is True if this port of a device is the default when the device is connected
     """
     try:
-        output = subprocess.getoutput("pactl list sinks")
-        active_sink = subprocess.getoutput("pactl get-default-sink").strip()
-        
-        sinks = []
-        current_sink = {}
-        currently_in_ports = False
-        
-        active_ports = []
+        result = subprocess.run(
+            ["pactl", "list", "sinks"], capture_output=True, text=True, check=False
+        )
+        if result.returncode != 0:
+            logging.log(
+                LogLevel.Error,
+                f"Failed getting sinks: {result.stderr.strip() or result.returncode}",
+            )
+            return []
 
-        for line in output.split("\n"):
+        default_result = subprocess.run(
+            ["pactl", "get-default-sink"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        active_sink = (
+            default_result.stdout.strip() if default_result.returncode == 0 else ""
+        )
+
+        sinks: List[Dict[str, str | bool]] = []
+        current: dict[str, object] | None = None
+        currently_in_ports = False
+
+        for raw_line in result.stdout.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
             if line.startswith("Sink #"):
-                current_sink = {"id": line.split("#")[1].strip(), "active": False, "active_port": False}
-            elif ":" in line and current_sink:
+                if current is not None:
+                    sinks.extend(_finish_sink(current, active_sink))
+                current = {
+                    "id": line.split("#", 1)[1].strip(),
+                    "name": "",
+                    "description": "",
+                    "ports": {},
+                    "active_port_name": None,
+                }
+                currently_in_ports = False
+                continue
+            if current is None:
+                continue
+
+            if line == "Ports:":
+                currently_in_ports = True
+                continue
+            if line.startswith("Active Port:"):
+                currently_in_ports = False
+                current["active_port_name"] = line.split(":", 1)[1].strip()
+                continue
+            if currently_in_ports and ":" in line:
+                port, port_description = line.split(":", 1)
+                ports = current["ports"]
+                if isinstance(ports, dict):
+                    ports[port.strip()] = port_description.strip()
+                continue
+            if ":" in line:
                 key, value = line.split(":", 1)
                 key = key.strip()
-                value = value.strip()
-                if key == "Active Port":
-                    currently_in_ports = False
-                    active_ports.append(value)
-                    if current_sink["name"] == active_sink:
-                        active_port = value
-                        current_sink["active_port"] = True
-                elif currently_in_ports:
-                    sink_copy = {
-                        key: current_sink[key]
-                        for key in ["id", "name", "description", "active", "active_port"]
-                    }
-                    sink_copy["port"] = key
-                    sink_copy["description"] = sink_copy["port"] + " - " + sink_copy["description"]
-                    sinks.append(sink_copy)
-                elif key == "Name":
-                    current_sink["name"] = value
+                if key == "Name":
+                    current["name"] = value.strip()
                 elif key == "Description":
-                    current_sink["description"] = value
-                elif key == "Ports":
-                    currently_in_ports = True
+                    current["description"] = value.strip()
 
-        for sink in sinks:
-            sink["identifier"] = sink["name"] + "####" + sink["port"]
-            if sink["name"] == active_sink and sink["port"] == active_port:
-                sink["active"] = True
-            if sink["port"] in active_ports:
-                sink["active_port"] = True
+        if current is not None:
+            sinks.extend(_finish_sink(current, active_sink))
 
         return sinks
     except Exception as e:
@@ -494,7 +610,7 @@ def set_default_source(source_name: str, logging: Logger) -> None:
     """
     try:
         subprocess.run(["pactl", "set-default-source", source_name], check=True)
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed setting default source: {e}")
 
 
@@ -523,7 +639,7 @@ def set_mic_volume(value: int, logging: Logger) -> None:
         subprocess.run(
             ["pactl", "set-source-volume", "@DEFAULT_SOURCE@", f"{value}%"], check=True
         )
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed setting mic volume: {e}")
 
 
@@ -547,7 +663,7 @@ def toggle_mic_mute(logging: Logger) -> None:
         subprocess.run(
             ["pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle"], check=True
         )
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed toggling mic mute: {e}")
 
 
@@ -561,10 +677,10 @@ def get_application_mute_state(app_id: str, logging: Logger) -> bool:
         bool: True if muted, False otherwise
     """
     try:
-        output = subprocess.getoutput(
-            f"pactl list sink-inputs | grep -A 15 'Sink Input #{app_id}'"
+        return any(
+            str(app.get("id")) == str(app_id) and bool(app.get("muted", False))
+            for app in get_applications(logging)
         )
-        return "Mute: yes" in output
     except Exception as e:
         logging.log(LogLevel.Error, f"Failed getting application mute state: {e}")
         return False
@@ -578,7 +694,7 @@ def toggle_application_mute(app_id: str, logging: Logger) -> None:
     """
     try:
         subprocess.run(["pactl", "set-sink-input-mute", app_id, "toggle"], check=True)
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed toggling application mute: {e}")
 
 
@@ -638,6 +754,11 @@ def _parse_source_outputs(output: str, logging: Logger) -> List[Dict[str, str]]:
                 LogLevel.Debug,
                 f"Detected & Stored Source Output Icon: {current_output['icon']}",
             )
+
+        elif line.startswith("Volume:"):
+            match = re.search(r"(\d+)%", line)
+            if match:
+                current_output["volume"] = int(match.group(1))  # type: ignore
 
         elif "Mute:" in line:
             current_output["muted"] = "yes" in line.lower()  # type: ignore
@@ -768,10 +889,10 @@ def get_application_mic_mute_state(app_id: str, logging: Logger) -> bool:
         bool: True if muted, False otherwise
     """
     try:
-        output = subprocess.getoutput(
-            f"pactl list source-outputs | grep -A 15 'Source Output #{app_id}'"
+        return any(
+            str(output.get("id")) == str(app_id) and bool(output.get("muted", False))
+            for output in get_source_outputs(logging)
         )
-        return "Mute: yes" in output
     except Exception as e:
         logging.log(LogLevel.Error, f"Failed getting application mic mute state: {e}")
         return False
@@ -787,7 +908,7 @@ def toggle_application_mic_mute(app_id: str, logging: Logger) -> None:
         subprocess.run(
             ["pactl", "set-source-output-mute", app_id, "toggle"], check=True
         )
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed toggling application mic mute: {e}")
 
 
@@ -801,19 +922,9 @@ def get_application_mic_volume(app_id: str, logging: Logger) -> int:
         int: Volume percentage
     """
     try:
-        output = subprocess.getoutput(
-            f"pactl list source-outputs | grep -A 15 'Source Output #{app_id}'"
-        )
-
-        # Find volume line
-        for line in output.split("\n"):
-            if "Volume:" in line:
-                # Parse volume percentage
-                match = re.search(r"(\d+)%", line)
-                if match:
-                    return int(match.group(1))
-
-        # Default return if volume not found
+        for output in get_source_outputs(logging):
+            if str(output.get("id")) == str(app_id):
+                return int(output.get("volume", 100))
         return 100
     except Exception as e:
         logging.log(LogLevel.Error, f"Failed getting application mic volume: {e}")
@@ -831,7 +942,7 @@ def set_application_mic_volume(app_id: str, value: int, logging: Logger) -> None
         subprocess.run(
             ["pactl", "set-source-output-volume", app_id, f"{value}%"], check=True
         )
-    except subprocess.CalledProcessError as e:
+    except (OSError, subprocess.CalledProcessError) as e:
         logging.log(LogLevel.Error, f"Failed setting application mic volume: {e}")
 
 def get_active_sink(logging: Logger) -> Optional[Dict[str, str | bool]]:

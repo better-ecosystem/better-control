@@ -990,11 +990,19 @@ class PowerTab(Gtk.Box):
         # Ignore modifier keys
         if keyval in (Gdk.KEY_Control_L, Gdk.KEY_Control_R,
                       Gdk.KEY_Shift_L, Gdk.KEY_Shift_R,
-                      Gdk.KEY_Alt_L, Gdk.KEY_Alt_R):
+                      Gdk.KEY_Alt_L, Gdk.KEY_Alt_R,
+                      Gdk.KEY_Super_L, Gdk.KEY_Super_R,
+                      Gdk.KEY_Meta_L, Gdk.KEY_Meta_R,
+                      Gdk.KEY_Hyper_L, Gdk.KEY_Hyper_R,
+                      Gdk.KEY_ISO_Level3_Shift):
             return True
 
-        # Get the character
-        keychar = chr(keyval).lower()
+        # Get the character; keyval_to_unicode handles non-Latin layouts and
+        # returns 0 for keys that do not produce a character.
+        unicode_value = Gdk.keyval_to_unicode(keyval)
+        if not unicode_value:
+            return True
+        keychar = chr(unicode_value).lower()
 
         # Update the entry
         entry.set_text(keychar)
@@ -1005,6 +1013,3 @@ class PowerTab(Gtk.Box):
     def on_reset_shortcut(self, button, option_id, entry, default_shortcut):
         """Reset shortcut to default"""
         entry.set_text(default_shortcut)
-
-        # Update the active_buttons dictionary
-        self.active_buttons[option_id] = True

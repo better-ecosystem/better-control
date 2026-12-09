@@ -118,7 +118,10 @@ def get_wifi_networks(logger: Logger) -> list[dict[str, Any]]:
         ssid = fields[1].strip()
         if not ssid:
             continue
-        signal = fields[2].strip() or "0"
+        try:
+            signal = int(fields[2].strip() or 0)
+        except ValueError:
+            signal = 0
         network = {
             "in_use": fields[0].strip() == "*",
             "ssid": ssid,
@@ -126,7 +129,7 @@ def get_wifi_networks(logger: Logger) -> list[dict[str, Any]]:
             "security": fields[3].strip() or "none",
         }
         existing = networks.get(ssid)
-        if existing is None or network["in_use"] or int(signal or 0) > int(existing["signal"] or 0):
+        if existing is None or network["in_use"] or signal > int(existing["signal"] or 0):
             networks[ssid] = network
 
     return sorted(
@@ -197,17 +200,67 @@ def get_network_details(logger: Logger) -> dict[str, str]:
     return details
 
 
+def _connection_exists(connection_name: str, logger: Logger) -> bool:
+    result = _run(["nmcli", "-t", "-f", "NAME", "connection", "show"], logger)
+    if result is None or result.returncode != 0:
+        return False
+    return any(
+        _split_terse(line)[0] == connection_name
+        for line in result.stdout.splitlines()
+        if line.strip()
+    )
+
+
+def _active_connection_names(logger: Logger) -> set[str] | None:
+    result = _run(
+        ["nmcli", "-t", "-f", "NAME", "connection", "show", "--active"], logger
+    )
+    if result is None or result.returncode != 0:
+        return None
+    return {
+        _split_terse(line)[0]
+        for line in result.stdout.splitlines()
+        if line.strip()
+    }
+
+
 def _temporary_cleanup(connection_name: str, logger: Logger) -> None:
     def remove() -> None:
-        time.sleep(2)
-        result = _run(["nmcli", "connection", "delete", connection_name], logger)
-        if result is not None and result.returncode == 0:
-            logger.log(LogLevel.Debug, f"Removed temporary connection {connection_name}")
+        # Never delete a connection while it is carrying traffic: nmcli
+        # deactivates the device when an active profile is deleted, which
+        # would drop the network a couple of seconds after connecting.
+        for delay in (2, 5, 5, 5, 5, 5):
+            time.sleep(delay)
+            active_names = _active_connection_names(logger)
+            if active_names is None:
+                logger.log(
+                    LogLevel.Debug,
+                    f"Could not verify whether {connection_name} is active; leaving it in place",
+                )
+                return
+            if connection_name in active_names:
+                continue
+            result = _run(["nmcli", "connection", "delete", connection_name], logger)
+            if result is not None and result.returncode == 0:
+                logger.log(LogLevel.Debug, f"Removed temporary connection {connection_name}")
+            return
+        logger.log(
+            LogLevel.Debug,
+            f"Temporary connection {connection_name} is still active; leaving it in place",
+        )
 
     threading.Thread(target=remove, daemon=True).start()
 
 
 def _activate(connection_name: str, ssid: str, remember: bool, logger: Logger) -> bool:
+    if not remember:
+        # Even if cleanup has to give up while the connection is active, the
+        # profile should not auto-connect on the next boot.
+        _run(
+            ["nmcli", "connection", "modify", connection_name, "connection.autoconnect", "no"],
+            logger,
+        )
+
     result = _run(["nmcli", "connection", "up", connection_name], logger)
     if result is None or result.returncode != 0:
         error = (result.stderr if result is not None else "").strip()
@@ -224,30 +277,51 @@ def _connect_with_password(
     ssid: str, password: str, remember: bool, logger: Logger
 ) -> bool:
     connection_name = ssid if remember else f"{ssid} (temporary)"
+    existed = _connection_exists(connection_name, logger)
 
-    _run(["nmcli", "connection", "delete", connection_name], logger)
-    result = _run(
-        [
-            "nmcli",
-            "connection",
-            "add",
-            "con-name",
-            connection_name,
-            "type",
-            "wifi",
-            "ssid",
-            ssid,
-            "wifi-sec.key-mgmt",
-            "wpa-psk",
-            "wifi-sec.psk",
-            password,
-        ],
-        logger,
-    )
+    if existed:
+        # Update the stored secret in place instead of deleting a working
+        # profile before trying the new password.
+        result = _run(
+            [
+                "nmcli",
+                "connection",
+                "modify",
+                connection_name,
+                "wifi.ssid",
+                ssid,
+                "wifi-sec.key-mgmt",
+                "wpa-psk",
+                "wifi-sec.psk",
+                password,
+            ],
+            logger,
+        )
+    else:
+        result = _run(
+            [
+                "nmcli",
+                "connection",
+                "add",
+                "con-name",
+                connection_name,
+                "type",
+                "wifi",
+                "ssid",
+                ssid,
+                "wifi-sec.key-mgmt",
+                "wpa-psk",
+                "wifi-sec.psk",
+                password,
+            ],
+            logger,
+        )
+
     if result is not None and result.returncode == 0:
         if _activate(connection_name, ssid, remember, logger):
             return True
-        _run(["nmcli", "connection", "delete", connection_name], logger)
+        if not existed:
+            _run(["nmcli", "connection", "delete", connection_name], logger)
     else:
         error = (result.stderr if result is not None else "").strip()
         logger.log(LogLevel.Debug, f"Could not create connection profile: {error}")

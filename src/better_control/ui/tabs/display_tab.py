@@ -143,6 +143,7 @@ class DisplayTab(Gtk.Box):
         )
         settings = load_settings(self.logging)
         saved_gamma = settings.get("gamma", 6500)
+        self._saved_gamma = saved_gamma
         # Convert temperature to percentage
         percentage = (saved_gamma - 2500) / 40  # (6500-2500)/100 = 40
         self.bluelight_scale.set_value(percentage)
@@ -211,10 +212,11 @@ class DisplayTab(Gtk.Box):
     def _apply_bluelight(self):
         self._bluelight_timeout_id = None
         temperature = 2500 + int(self.bluelight_scale.get_value()) * 40
-        settings = load_settings(self.logging)
-        if settings.get("gamma") != temperature:
+        if self._saved_gamma != temperature:
+            settings = load_settings(self.logging)
             settings["gamma"] = temperature
             save_settings(settings, self.logging)
+            self._saved_gamma = temperature
         apply_blue_light(temperature, self.logging)
         return False
 
@@ -223,11 +225,11 @@ class DisplayTab(Gtk.Box):
 
     def refresh_display_settings(self, *args):
         """Refresh display settings"""
-        self.logging.log(LogLevel.Info, "Refreshing display settings")
+        # Do not fight the user while a brightness write is pending.
+        if self._brightness_timeout_id is not None:
+            return True
 
-        settings = load_settings(self.logging)
-        saved_gamma = settings.get("gamma", 6500)
-        percentage = (saved_gamma - 2500) / 40
+        percentage = (self._saved_gamma - 2500) / 40
 
         self._updating = True
         try:
@@ -241,6 +243,10 @@ class DisplayTab(Gtk.Box):
     def on_mapped(self, widget):
         """Called when the widget becomes visible"""
         self.is_visible = True
+        self._saved_gamma = load_settings(self.logging).get(
+            "gamma", self._saved_gamma
+        )
+        self.refresh_display_settings()
         self.start_auto_update()
         self.logging.log(LogLevel.Info, "Display tab became visible, starting auto-update")
 

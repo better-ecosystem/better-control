@@ -91,63 +91,75 @@ class BluetoothManager:
         """Switch both input and output audio to Bluetooth device with retries"""
         max_attempts = 2
         base_delay = 0.5  # seconds
-        
+
         for attempt in range(max_attempts):
             try:
                 # Get list of available sinks and sources
-                sinks_output = subprocess.getoutput("pactl list sinks short")
-                sources_output = subprocess.getoutput("pactl list sources short")
-                
+                sinks_output = subprocess.run(
+                    ["pactl", "list", "sinks", "short"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                ).stdout
+                sources_output = subprocess.run(
+                    ["pactl", "list", "sources", "short"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                ).stdout
+
                 bluez_sinks = [
-                    line.split()[1] 
-                    for line in sinks_output.splitlines() 
-                    if "bluez" in line.lower()
+                    line.split()[1]
+                    for line in sinks_output.splitlines()
+                    if "bluez" in line.lower() and len(line.split()) > 1
                 ]
-                
+
                 bluez_sources = [
-                    line.split()[1] 
-                    for line in sources_output.splitlines() 
-                    if "bluez" in line.lower()
+                    line.split()[1]
+                    for line in sources_output.splitlines()
+                    if "bluez" in line.lower() and len(line.split()) > 1
                 ]
-                
+
                 if not bluez_sinks and not bluez_sources:
                     if attempt == max_attempts - 1:
                         self.logging.log(LogLevel.Warn, "No Bluetooth audio devices found after retries")
                         return
                     time.sleep(base_delay * (2 ** attempt))
                     continue
-                    
+
                 # Switch output if available
                 if bluez_sinks:
                     sink_name = bluez_sinks[0]
-                    verify_output = subprocess.run(["pactl", "list", "sinks", "short"], 
-                                                 capture_output=True, text=True)
-                    if sink_name in verify_output.stdout:
-                        subprocess.run(["pactl", "set-default-sink", sink_name], check=True)
-                        self.current_audio_sink = sink_name
-                        self.logging.log(LogLevel.Info, f"Switched to Bluetooth output: {sink_name}")
-                
+                    subprocess.run(
+                        ["pactl", "set-default-sink", sink_name],
+                        check=True,
+                        capture_output=True,
+                    )
+                    self.current_audio_sink = sink_name
+                    self.logging.log(LogLevel.Info, f"Switched to Bluetooth output: {sink_name}")
+
                 # Switch input if available
                 if bluez_sources:
                     source_name = bluez_sources[0]
-                    verify_output = subprocess.run(["pactl", "list", "sources", "short"],
-                                                 capture_output=True, text=True)
-                    if source_name in verify_output.stdout:
-                        subprocess.run(["pactl", "set-default-source", source_name], check=True)
-                        self.logging.log(LogLevel.Info, f"Switched to Bluetooth input: {source_name}")
-                
+                    subprocess.run(
+                        ["pactl", "set-default-source", source_name],
+                        check=True,
+                        capture_output=True,
+                    )
+                    self.logging.log(LogLevel.Info, f"Switched to Bluetooth input: {source_name}")
+
                 # Notify callbacks with the new sink name
                 if self.current_audio_sink:
-                    for cb in self.audio_routing_callbacks:
+                    for cb in list(self.audio_routing_callbacks):
                         try:
                             cb(self.current_audio_sink)
                         except Exception as e:
                             self.logging.log(LogLevel.Error, f"Error in audio routing callback: {e}")
                 else:
                     self.logging.log(LogLevel.Warn, "No audio sink available to notify callbacks")
-                
+
                 return
-                
+
             except subprocess.CalledProcessError as e:
                 self.logging.log(LogLevel.Error, f"Audio switch command failed (attempt {attempt+1}): {e}")
                 if attempt == max_attempts - 1:
@@ -182,7 +194,7 @@ class BluetoothManager:
 
         except Exception as e:
             self.logging.log(LogLevel.Error, f"Failed retrieving battery info: {e}")
-            return -1  # Indicate battery info is unavailable
+            return None  # Indicate battery info is unavailable
 
     def find_adapter(self) -> str:
         """Find the first available Bluetooth adapter"""
@@ -223,14 +235,16 @@ class BluetoothManager:
             self.logging.log(LogLevel.Error, f"Failed getting Bluetooth status: {e}")
             return False
 
-    def set_bluetooth_power(self, enabled: bool) -> None:
+    def set_bluetooth_power(self, enabled: bool) -> bool:
         """Set Bluetooth power state"""
         try:
             if not self.adapter or self.bus is None:
-                return
+                return False
             self.adapter.Set(BLUEZ_ADAPTER_INTERFACE, "Powered", dbus.Boolean(enabled))
+            return True
         except Exception as e:
             self.logging.log(LogLevel.Error, f"Failed setting Bluetooth power: {e}")
+            return False
 
     def get_devices(self) -> List[Dict[str, str]]:
         """Get list of all known Bluetooth devices"""
@@ -325,8 +339,16 @@ class BluetoothManager:
             else:
                 battery_info = f"Battery: {battery_percentage}%"
 
-            subprocess.run(["notify-send", DEFAULT_NOTIFY_SUBJECT,
-                            f"{device_name} connected.\n{battery_info}"])
+            try:
+                subprocess.run(
+                    ["notify-send", DEFAULT_NOTIFY_SUBJECT,
+                     f"{device_name} connected.\n{battery_info}"],
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except OSError as error:
+                self.logging.log(LogLevel.Debug, f"Could not send notification: {error}")
 
             return True
         except Exception as e:
@@ -395,8 +417,16 @@ class BluetoothManager:
                     battery_info = f"Battery: {battery_percentage}%"
 
                 # Send notification
-                subprocess.run(["notify-send", DEFAULT_NOTIFY_SUBJECT,
-                                f"{device_name} connected.\n{battery_info}"])
+                try:
+                    subprocess.run(
+                        ["notify-send", DEFAULT_NOTIFY_SUBJECT,
+                         f"{device_name} connected.\n{battery_info}"],
+                        check=False,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                except OSError as error:
+                    self.logging.log(LogLevel.Debug, f"Could not send notification: {error}")
                 
                 # Automatically switch to Bluetooth audio sink
                 self._switch_to_bluetooth_audio(local_path)
@@ -433,7 +463,15 @@ class BluetoothManager:
             device_name = properties.Get(BLUEZ_DEVICE_INTERFACE, "Name")
             device.Disconnect()
 
-            subprocess.run(["notify-send", DEFAULT_NOTIFY_SUBJECT, f"{device_name} disconnected."])
+            try:
+                subprocess.run(
+                    ["notify-send", DEFAULT_NOTIFY_SUBJECT, f"{device_name} disconnected."],
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except OSError as error:
+                self.logging.log(LogLevel.Debug, f"Could not send notification: {error}")
 
             return True
         except Exception as e:
@@ -486,7 +524,15 @@ class BluetoothManager:
                 time.sleep(1)
 
                 # Send notification
-                subprocess.run(["notify-send", DEFAULT_NOTIFY_SUBJECT, f"{device_name} disconnected."])
+                try:
+                    subprocess.run(
+                        ["notify-send", DEFAULT_NOTIFY_SUBJECT, f"{device_name} disconnected."],
+                        check=False,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                except OSError as error:
+                    self.logging.log(LogLevel.Debug, f"Could not send notification: {error}")
                 
                 # Automatically switch back to default non-Bluetooth sink
                 try:
@@ -497,7 +543,7 @@ class BluetoothManager:
                             sink_name = line.split()[1]
                             subprocess.run(["pactl", "set-default-sink", sink_name], check=True)
                             self.current_audio_sink = sink_name
-                            for cb in self.audio_routing_callbacks:
+                            for cb in list(self.audio_routing_callbacks):
                                 try:
                                     cb(sink_name)
                                 except Exception as e:
@@ -525,13 +571,16 @@ class BluetoothManager:
 
 # Create a global instance of the BluetoothManager
 _manager = None
+_manager_lock = threading.Lock()
 
 
 def get_bluetooth_manager(logging: Logger) -> BluetoothManager:
     """Get or create the global BluetoothManager instance"""
     global _manager
     if _manager is None:
-        _manager = BluetoothManager(logging)
+        with _manager_lock:
+            if _manager is None:
+                _manager = BluetoothManager(logging)
     return _manager
 
 def add_audio_routing_callback(callback: Callable[[str], None], logging: Logger) -> None:
@@ -660,8 +709,8 @@ def get_bluetooth_status(logging: Logger) -> bool:
     return get_bluetooth_manager(logging).get_bluetooth_status()
 
 
-def set_bluetooth_power(enabled: bool, logging: Logger) -> None:
-    get_bluetooth_manager(logging).set_bluetooth_power(enabled)
+def set_bluetooth_power(enabled: bool, logging: Logger) -> bool:
+    return get_bluetooth_manager(logging).set_bluetooth_power(enabled)
 
 
 def get_devices(logging: Logger) -> List[Dict[str, str]]:

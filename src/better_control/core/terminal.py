@@ -22,8 +22,9 @@ def term_support_color() -> bool:
             capture_output=True,
             text=True,
             check=False,
+            timeout=1,
         )
         _cached = result.stdout.strip() == "256"
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         _cached = False
     return _cached

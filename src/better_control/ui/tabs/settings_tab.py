@@ -277,8 +277,12 @@ class SettingsTab(Gtk.Box):
         lang_label_box.show_all()
         self.notebook.append_page(lang_box_outer, lang_label_box)
 
-    def update_ui_order(self):
-        tab_order = self.settings.get("tab_order", list(TAB_NAMES))
+    def _normalized_tab_order(self):
+        stored = self.settings.get("tab_order", [])
+        if not isinstance(stored, list):
+            stored = []
+        tab_order = [tab for tab in stored if tab in TAB_NAMES]
+        tab_order = list(dict.fromkeys(tab_order))
         for tab in TAB_NAMES:
             if tab in tab_order:
                 continue
@@ -286,6 +290,10 @@ class SettingsTab(Gtk.Box):
                 tab_order.insert(tab_order.index("USBGuard"), tab)
             else:
                 tab_order.append(tab)
+        return tab_order
+
+    def update_ui_order(self):
+        tab_order = self._normalized_tab_order()
 
         self.settings["tab_order"] = tab_order
         save_settings(self.settings, self.logging)
@@ -330,7 +338,9 @@ class SettingsTab(Gtk.Box):
         self.emit("vertical-tabs-icon-only-changed", active)
 
     def on_move_up_clicked(self, button, tab_name):
-        tab_order = self.settings.get("tab_order", list(TAB_NAMES))
+        tab_order = self._normalized_tab_order()
+        if tab_name not in tab_order:
+            return
         current_index = tab_order.index(tab_name)
         if current_index > 0:
             tab_order[current_index], tab_order[current_index - 1] = tab_order[current_index - 1], tab_order[current_index]
@@ -340,7 +350,9 @@ class SettingsTab(Gtk.Box):
             self.emit("tab-order-changed", tab_order)
 
     def on_move_down_clicked(self, button, tab_name):
-        tab_order = self.settings.get("tab_order", list(TAB_NAMES))
+        tab_order = self._normalized_tab_order()
+        if tab_name not in tab_order:
+            return
         current_index = tab_order.index(tab_name)
         if current_index >= len(tab_order) - 1:
             return
